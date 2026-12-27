@@ -1,0 +1,16 @@
+[
+  { "id": "cat-01", "name": "Crack del basket", "voters": "todos", "nominees": "todos", "position": 1, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-02", "name": "Alma de la fiesta", "voters": "todos", "nominees": "todos", "position": 2, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-03", "name": "Rey o reina de la pista de baile", "voters": "todos", "nominees": "todos", "position": 3, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-04", "name": "Comediante del año", "voters": "todos", "nominees": "todos", "position": 4, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-05", "name": "Primero en quedarse dormido", "voters": "todos", "nominees": "todos", "position": 5, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-06", "name": "Chef de la finca", "voters": "todos", "nominees": "todos", "position": 6, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-07", "name": "Siempre llega tarde", "voters": "todos", "nominees": "todos", "position": 7, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-08", "name": "Competitivo nivel final del mundo", "voters": "todos", "nominees": "todos", "position": 8, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-09", "name": "Futura estrella viral", "voters": "jovenes", "nominees": "todos", "position": 9, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-10", "name": "Pegado al celular", "voters": "jovenes", "nominees": "todos", "position": 10, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-11", "name": "Drama del año", "voters": "jovenes", "nominees": "todos", "position": 11, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-12", "name": "Las mejores historias", "voters": "mayores", "nominees": "todos", "position": 12, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-13", "name": "Consejero oficial", "voters": "mayores", "nominees": "todos", "position": 13, "finalistsCount": 6, "enabled": true },
+  { "id": "cat-14", "name": "DJ de la vieja guardia", "voters": "mayores", "nominees": "todos", "position": 14, "finalistsCount": 6, "enabled": true }
+]

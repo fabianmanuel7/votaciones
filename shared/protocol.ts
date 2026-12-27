@@ -1,0 +1,74 @@
+import type {
+  Ack,
+  AdminCommand,
+  HelloPayload,
+  RegisterResponse,
+  AdminLoginResponse,
+  Snapshot,
+  TiebreakProgress,
+} from './types';
+
+/** Nombres de eventos usados por cliente y servidor. */
+export const CLIENT_EVENTS = {
+  hello: 'session:hello',
+  recover: 'session:recover',
+  surveySubmit: 'survey:submit',
+  voteCast: 'vote:cast',
+  tiebreakTaps: 'tiebreak:taps',
+  adminCommand: 'admin:command',
+  timePing: 'time:ping',
+} as const;
+
+export const SERVER_EVENTS = {
+  snapshot: 'state:snapshot',
+  tiebreakProgress: 'tiebreak:progress',
+  sessionRecovered: 'session:recovered',
+  sessionKicked: 'session:kicked',
+} as const;
+
+export interface InterServerEvents {}
+
+export interface ServerToClientEvents {
+  'state:snapshot': (snapshot: Snapshot) => void;
+  'tiebreak:progress': (progress: TiebreakProgress) => void;
+  'session:recovered': (payload: { participantId: string; token: string }) => void;
+  'session:kicked': (payload: { reason: string }) => void;
+}
+
+export interface ClientToServerEvents {
+  'session:hello': (payload: HelloPayload, ack: (res: Ack<{ version: number }>) => void) => void;
+  'session:recover': (
+    payload: { name: string },
+    ack: (res: Ack<{ participantId: string }>) => void,
+  ) => void;
+  'survey:submit': (
+    payload: { categoryId: string; picks: [string, string, string] },
+    ack: (res: Ack<{ version: number }>) => void,
+  ) => void;
+  'vote:cast': (
+    payload: { categoryId: string; round: number; choiceId: string },
+    ack: (res: Ack<{ version: number; already?: boolean }>) => void,
+  ) => void;
+  'tiebreak:taps': (
+    payload: { categoryId: string; round: number; attempt: number; seq: number; count: number },
+    ack: (res: Ack<{ accepted: number; serverTime: number }>) => void,
+  ) => void;
+  'admin:command': (
+    payload: AdminCommand,
+    ack: (res: Ack<{ version: number }>) => void,
+  ) => void;
+  'time:ping': (
+    payload: { client: number },
+    ack: (res: { client: number; server: number }) => void,
+  ) => void;
+}
+
+export type {
+  Ack,
+  AdminCommand,
+  HelloPayload,
+  RegisterResponse,
+  AdminLoginResponse,
+  Snapshot,
+  TiebreakProgress,
+};
