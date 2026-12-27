@@ -92,7 +92,9 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             progress={game.tiebreakProgress}
             clockOffsetMs={game.clockOffsetMs}
             connected={game.connected}
+            meId={me.id}
             onSendTaps={game.sendTiebreakTaps}
+            onJoinTeam={game.joinTiebreakTeam}
           />
         );
 
@@ -102,6 +104,7 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             current={snapshot.current}
             revealed={snapshot.revealed}
             revealKey={`${snapshot.categoryId ?? 'none'}_${snapshot.round}`}
+            meId={me.id}
           />
         );
 

@@ -121,7 +121,12 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await expect(pPage.getByRole('button', { name: 'Repetir foto' })).toBeVisible();
     await assertNoHorizontalOverflow(pPage, 'Registro foto 360px');
 
-    await pPage.getByRole('button', { name: 'Entrar a la premiación' }).click();
+    await pPage.getByRole('button', { name: 'Siguiente' }).click();
+
+    // Paso 4 (opcional): Cántico de victoria
+    await expect(pPage.getByRole('heading', { name: 'Tu cántico de victoria' })).toBeVisible();
+    await assertNoHorizontalOverflow(pPage, 'Registro cántico 360px');
+    await pPage.getByRole('button', { name: 'Omitir este paso y entrar' }).click();
 
     // Lobby
     await expect(
@@ -223,6 +228,10 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await pPage.getByRole('button', { name: 'Sí, confirmar voto' }).click();
 
     await expect(pPage.getByRole('heading', { name: 'Voto registrado' })).toBeVisible();
+    // Verifica que la lista de finalistas SIGUE visible y marca quién elegí
+    await expect(pPage.getByText('Participantes de esta categoría')).toBeVisible();
+    await expect(pPage.getByText('Tu voto', { exact: true })).toBeVisible();
+    await expect(pPage.getByText('Elegiste a esta persona')).toBeVisible();
 
     // Espera a que los bots voten (o cierra cuando estén listos)
     await expect(aPage.getByText('7 / 7 votos')).toBeVisible({ timeout: 20_000 });
@@ -240,33 +249,41 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await expect(startTiebreakBtn).toBeVisible();
     await startTiebreakBtn.click();
 
-    await expect(pPage.getByText('Esperando que el admin lance la batalla.')).toBeVisible();
+    // Si no votó por ninguno de los empatados, debe poder elegir equipo ("Unirme")
+    const joinBtn = pPage.getByRole('button', { name: 'Unirme' }).first();
+    const alreadyInTeam = pPage.getByText('Tu equipo', { exact: true });
+    await expect(joinBtn.or(alreadyInTeam)).toBeVisible();
+    if (await joinBtn.isVisible()) {
+      await joinBtn.click();
+      await expect(alreadyInTeam).toBeVisible();
+    }
+    // Verifica que aparece la lista de integrantes (foto + nombre) bajo los equipos
+    await expect(pPage.getByText('Camilo E2E (Tú)')).toBeVisible();
     await assertNoHorizontalOverflow(pPage, 'Desempate ready 360px');
 
     await aPage.getByRole('button', { name: 'Lanzar' }).click();
-    await expect(pPage.getByText('¡Prepárate!')).toBeVisible({ timeout: 5_000 });
+    await expect(pPage.getByText(/¡Prepárate/)).toBeVisible({ timeout: 5_000 });
 
-    // Ventana activa (tras cuenta regresiva de 3 s): botón gigante ¡TOCA! o barras en vivo
+    // Ventana activa (tras cuenta regresiva de 3 s): botón gigante ¡TOCA!
     const tapButton = pPage.getByRole('button', {
       name: 'Toca rápido para sumar puntos para tu equipo',
     });
-    const spectatorText = pPage.getByText('Sigue la batalla en vivo entre los equipos.');
-    await expect(tapButton.or(spectatorText)).toBeVisible({ timeout: 8_000 });
-
-    if (await tapButton.isVisible()) {
-      await assertNoHorizontalOverflow(pPage, 'Desempate active 360px');
-      for (let i = 0; i < 6; i++) {
-        await tapButton.dispatchEvent('pointerdown', {
-          isPrimary: true,
-          pointerId: 1,
-          pointerType: 'touch',
-        });
-      }
-      await expect(pPage.getByText('Tus toques')).toBeVisible();
+    await expect(tapButton).toBeVisible({ timeout: 8_000 });
+    await assertNoHorizontalOverflow(pPage, 'Desempate active 360px');
+    for (let i = 0; i < 6; i++) {
+      await tapButton.dispatchEvent('pointerdown', {
+        isPrimary: true,
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 180,
+        clientY: 420,
+      });
     }
+    await expect(pPage.getByText('Tus toques')).toBeVisible();
 
-    // Espera el final de la ventana de 10 s y resuelve si volvió a empatar
+    // Espera el final de la ventana de 10 s y confirma que los resultados están ocultos (?) antes de revelar
     await expect(aPage.getByText(/finished|resolved/)).toBeVisible({ timeout: 22_000 });
+    await expect(pPage.getByText('Resultado oculto').first()).toBeVisible();
 
     const revealBtn = aPage.getByRole('button', { name: 'Revelar ganador' });
     const sharedBtn = aPage.getByRole('button', { name: 'Ganadores compartidos' });
@@ -278,10 +295,19 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     }
     await revealBtn.click();
 
-    await expect(pPage.getByText(/Ganador oficial|Ganadores compartidos/)).toBeVisible({
+    await expect(
+      pPage.getByText(/¡Tu equipo ganó!|Ganó el equipo rival|Ganador oficial|Ganadores compartidos/),
+    ).toBeVisible({
       timeout: 10_000,
     });
+    // Verifica que debajo de cada equipo aparece la lista de toques por jugador
+    await expect(pPage.getByText('Toques por jugador').first()).toBeVisible();
     await expect(pPage.getByRole('heading', { name: 'Conteo de votos' })).toBeVisible();
+    // Resumen del desempate ya NO se muestra a participantes
+    await expect(pPage.getByRole('heading', { name: 'Resumen del desempate' })).toHaveCount(0);
+    // En admin ya no queda botón redundante de "Revelar ganador"
+    await expect(aPage.getByRole('button', { name: 'Revelar ganador' })).toHaveCount(0);
+    await expect(aPage.getByRole('button', { name: 'Siguiente categoría' })).toBeVisible();
     await assertNoHorizontalOverflow(pPage, 'Revelación 360px');
 
     await aPage.getByRole('button', { name: 'Siguiente categoría' }).click();
@@ -297,6 +323,10 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await ballotOptions.first().click();
     await pPage.getByRole('button', { name: 'Sí, confirmar voto' }).click();
     await expect(pPage.getByRole('heading', { name: 'Voto registrado' })).toBeVisible();
+    // Verifica que la lista de finalistas SIGUE visible y marca quién elegí
+    await expect(pPage.getByText('Participantes de esta categoría')).toBeVisible();
+    await expect(pPage.getByText('Tu voto', { exact: true })).toBeVisible();
+    await expect(pPage.getByText('Elegiste a esta persona')).toBeVisible();
 
     await closeVotingAndReveal(aPage, pPage);
 

@@ -15,15 +15,63 @@ import {
   CameraIcon,
   ChevronLeftIcon,
   ClockIcon,
+  MicIcon,
   RefreshIcon,
   SearchIcon,
   SparklesIcon,
+  StopIcon,
+  TrashIcon,
   TrophyIcon,
   UserPlusIcon,
 } from '../ui/Icons';
 
 type FlowMode = 'welcome' | 'register' | 'recover' | 'pending';
-type RegisterStep = 'name' | 'age' | 'photo';
+type RegisterStep = 'name' | 'age' | 'photo' | 'chant';
+
+interface SelectedAudio {
+  blob: Blob;
+  filename: string;
+  previewUrl: string;
+}
+
+const MAX_CHANT_SECONDS = 10;
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+
+function canRecordInBrowser(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.isSecureContext) &&
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== 'undefined'
+  );
+}
+
+function pickAudioMimeType(): string {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return '';
+  }
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+  ];
+  for (const mime of candidates) {
+    if (MediaRecorder.isTypeSupported(mime)) return mime;
+  }
+  return '';
+}
+
+function extensionForMime(mime: string): string {
+  const lower = mime.toLowerCase();
+  if (lower.includes('mp4') || lower.includes('m4a')) return 'm4a';
+  if (lower.includes('ogg')) return 'ogg';
+  if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3';
+  if (lower.includes('wav')) return 'wav';
+  if (lower.includes('aac')) return 'aac';
+  return 'webm';
+}
 
 interface RegistrationFlowProps {
   participants: PublicParticipant[];
@@ -57,6 +105,12 @@ export function RegistrationFlow({
   const [ageInput, setAgeInput] = useState('');
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [processingPhoto, setProcessingPhoto] = useState(false);
+
+  const [audio, setAudio] = useState<SelectedAudio | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [supportsMic] = useState<boolean>(() => canRecordInBrowser());
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,7 +118,13 @@ export function RegistrationFlow({
   const [recoverBusyId, setRecoverBusyId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const audioPreviewUrlRef = useRef<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     if (recoveryPendingName || serverRecoveryPending) {
@@ -72,10 +132,35 @@ export function RegistrationFlow({
     }
   }, [recoveryPendingName, serverRecoveryPending]);
 
+  const stopActiveRecording = () => {
+    if (recordTimerRef.current !== null) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        // Ignore
+      }
+    }
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    setRecording(false);
+  };
+
   useEffect(() => {
     return () => {
+      stopActiveRecording();
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
+      }
+      if (audioPreviewUrlRef.current) {
+        URL.revokeObjectURL(audioPreviewUrlRef.current);
       }
     };
   }, []);
@@ -97,6 +182,14 @@ export function RegistrationFlow({
     }
     previewUrlRef.current = next ? next.previewUrl : null;
     setPhoto(next);
+  };
+
+  const replaceAudio = (next: SelectedAudio | null) => {
+    if (audioPreviewUrlRef.current) {
+      URL.revokeObjectURL(audioPreviewUrlRef.current);
+    }
+    audioPreviewUrlRef.current = next ? next.previewUrl : null;
+    setAudio(next);
   };
 
   const handleStartRegister = () => {
@@ -159,8 +252,116 @@ export function RegistrationFlow({
     }
   };
 
-  const handleSubmitRegister = async () => {
+  const handlePhotoNext = () => {
     if (!photo) {
+      setError('Tómate o elige una foto para continuar.');
+      return;
+    }
+    setError(null);
+    setStep('chant');
+  };
+
+  const handleStartMicRecord = async () => {
+    if (recording) return;
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mimeType = pickAudioMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recordChunksRef.current = [];
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        if (recordTimerRef.current !== null) {
+          window.clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        if (streamRef.current) {
+          for (const track of streamRef.current.getTracks()) {
+            track.stop();
+          }
+          streamRef.current = null;
+        }
+        setRecording(false);
+        const type = recorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(recordChunksRef.current, { type });
+        if (blob.size > 0 && blob.size <= MAX_AUDIO_BYTES) {
+          const previewUrl = URL.createObjectURL(blob);
+          replaceAudio({
+            blob,
+            filename: `cantico.${extensionForMime(type)}`,
+            previewUrl,
+          });
+        } else if (blob.size > MAX_AUDIO_BYTES) {
+          setError('La nota de voz superó los 4 MB. Graba una más corta.');
+        }
+      };
+
+      setRecordSeconds(0);
+      setRecording(true);
+      recorder.start();
+
+      const started = Date.now();
+      recordTimerRef.current = window.setInterval(() => {
+        const elapsed = Math.floor((Date.now() - started) / 1000);
+        setRecordSeconds(Math.min(MAX_CHANT_SECONDS, elapsed));
+        if (elapsed >= MAX_CHANT_SECONDS) {
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          }
+        }
+      }, 250);
+    } catch {
+      stopActiveRecording();
+      setError('No pudimos acceder al micrófono. Puedes subir una nota de voz o continuar sin audio.');
+    }
+  };
+
+  const handleStopMicRecord = () => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    } else {
+      stopActiveRecording();
+    }
+  };
+
+  const handleAudioFileChange = (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    if (file.size > MAX_AUDIO_BYTES) {
+      setError('La nota de voz es demasiado grande (máximo 4 MB).');
+      if (audioInputRef.current) audioInputRef.current.value = '';
+      return;
+    }
+    const ext = file.name.includes('.')
+      ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()
+      : extensionForMime(file.type);
+    const previewUrl = URL.createObjectURL(file);
+    replaceAudio({
+      blob: file,
+      filename: `cantico.${ext || 'm4a'}`,
+      previewUrl,
+    });
+    if (audioInputRef.current) {
+      audioInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmitRegister = async (skipAudio = false) => {
+    if (recording) {
+      stopActiveRecording();
+    }
+    if (!photo) {
+      setStep('photo');
       setError('Tómate o elige una foto para continuar.');
       return;
     }
@@ -189,6 +390,7 @@ export function RegistrationFlow({
         age: parsedAge,
         photoBlob: photo.photoBlob,
         thumbBlob: photo.thumbBlob,
+        audio: skipAudio || !audio ? null : { blob: audio.blob, filename: audio.filename },
       });
       setParticipantToken(res.token);
       const ack = await onSendHello();
@@ -232,7 +434,7 @@ export function RegistrationFlow({
     setMode('welcome');
   };
 
-  const stepIndex = step === 'name' ? 1 : step === 'age' ? 2 : 3;
+  const stepIndex = step === 'name' ? 1 : step === 'age' ? 2 : step === 'photo' ? 3 : 4;
 
   return (
     <div className="mx-auto w-full max-w-md space-y-5">
@@ -316,10 +518,12 @@ export function RegistrationFlow({
               <button
                 type="button"
                 onClick={() => {
+                  stopActiveRecording();
                   setError(null);
                   if (step === 'name') setMode('welcome');
                   else if (step === 'age') setStep('name');
-                  else setStep('age');
+                  else if (step === 'photo') setStep('age');
+                  else setStep('photo');
                 }}
                 className="inline-flex min-h-[48px] items-center gap-1 -ml-2 px-2 text-sm font-semibold text-sand hover:text-ivory"
               >
@@ -327,12 +531,12 @@ export function RegistrationFlow({
                 Atrás
               </button>
               <span className="text-xs font-bold uppercase tracking-[0.12em] text-gold-bright tabular-nums">
-                Paso {stepIndex} de 3
+                Paso {stepIndex} de 4
               </span>
             </div>
 
             <div className="flex gap-2" aria-hidden="true">
-              {[1, 2, 3].map((idx) => (
+              {[1, 2, 3, 4].map((idx) => (
                 <div
                   key={idx}
                   className={`h-1.5 flex-1 rounded-full transition-colors ${
@@ -478,12 +682,134 @@ export function RegistrationFlow({
                   size="lg"
                   fullWidth
                   disabled={!photo || processingPhoto || submitting}
-                  onClick={() => {
-                    void handleSubmitRegister();
-                  }}
+                  onClick={handlePhotoNext}
                 >
-                  {submitting ? 'Guardando registro…' : 'Entrar a la premiación'}
+                  Siguiente
                 </GoldButton>
+              </div>
+            )}
+
+            {step === 'chant' && (
+              <div className="space-y-5">
+                <div className="space-y-1.5 text-center">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-gold-bright">
+                    Opcional
+                  </p>
+                  <h2 className="font-display text-2xl font-bold text-gold-bright">
+                    Tu cántico de victoria
+                  </h2>
+                  <p className="text-sm leading-relaxed text-sand">
+                    Graba o sube una nota de voz corta (máx. {MAX_CHANT_SECONDS} s) celebrando. Si
+                    ganas una categoría, ¡se reproducirá al revelarte!
+                  </p>
+                </div>
+
+                <input
+                  ref={audioInputRef}
+                  id="reg-audio"
+                  type="file"
+                  accept="audio/*"
+                  capture
+                  className="sr-only"
+                  onChange={(e) => handleAudioFileChange(e.target.files?.[0])}
+                />
+
+                <div className="flex flex-col items-center gap-3.5 rounded-3xl border border-gold/25 bg-obsidian/65 p-5">
+                  <div
+                    className={`flex h-20 w-20 items-center justify-center rounded-full border-2 ${
+                      recording
+                        ? 'border-ruby-soft bg-wine/70 text-ivory animate-pulse'
+                        : audio
+                          ? 'border-emerald-soft/60 bg-emerald-soft/15 text-emerald-soft'
+                          : 'border-gold/45 bg-velvet text-gold-bright'
+                    }`}
+                  >
+                    <MicIcon className="h-9 w-9" />
+                  </div>
+
+                  {recording && (
+                    <p className="font-display text-lg font-bold text-ivory tabular-nums">
+                      Grabando… 0:{String(recordSeconds).padStart(2, '0')} / 0:{MAX_CHANT_SECONDS}
+                    </p>
+                  )}
+
+                  {audio && !recording && (
+                    <div className="w-full space-y-2.5">
+                      <audio controls src={audio.previewUrl} className="w-full" />
+                      <div className="flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => replaceAudio(null)}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ruby-soft hover:underline"
+                        >
+                          <TrashIcon className="h-3.5 w-3.5" />
+                          Quitar nota de voz
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="w-full space-y-2">
+                    {supportsMic && (
+                      recording ? (
+                        <SecondaryButton fullWidth onClick={handleStopMicRecord}>
+                          <StopIcon className="h-4 w-4 text-ruby-soft" />
+                          Detener grabación
+                        </SecondaryButton>
+                      ) : (
+                        <SecondaryButton
+                          fullWidth
+                          disabled={submitting}
+                          onClick={() => void handleStartMicRecord()}
+                        >
+                          <MicIcon className="h-5 w-5" />
+                          {audio ? 'Volver a grabar' : 'Grabar con micrófono'}
+                        </SecondaryButton>
+                      )
+                    )}
+
+                    {!recording && (
+                      <SecondaryButton
+                        fullWidth
+                        disabled={submitting}
+                        onClick={() => audioInputRef.current?.click()}
+                      >
+                        <MicIcon className="h-5 w-5" />
+                        {audio
+                          ? 'Cambiar nota de voz'
+                          : supportsMic
+                            ? 'O subir un audio'
+                            : 'Grabar o subir nota de voz'}
+                      </SecondaryButton>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <GoldButton
+                    size="lg"
+                    fullWidth
+                    disabled={submitting || recording}
+                    onClick={() => void handleSubmitRegister(false)}
+                  >
+                    {submitting
+                      ? 'Guardando registro…'
+                      : audio
+                        ? 'Entrar con mi cántico'
+                        : 'Entrar a la premiación'}
+                  </GoldButton>
+
+                  {!audio && !recording && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleSubmitRegister(true)}
+                      className="w-full min-h-[44px] text-sm font-semibold text-sand hover:text-gold-bright underline underline-offset-4 disabled:opacity-50"
+                    >
+                      Omitir este paso y entrar
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </GalaCard>

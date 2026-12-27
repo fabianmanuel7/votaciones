@@ -15,6 +15,8 @@ export interface PublicParticipant {
   joinedAt: number;
   /** Marca de “nuevo” para quien llegó con la encuesta ya abierta. */
   isNew?: boolean;
+  /** URL del cántico de victoria si el participante grabó o subió una nota de voz. */
+  victoryAudio?: string;
 }
 
 export type SurveyPicks = [string, string, string];
@@ -56,6 +58,8 @@ export interface PublicCurrent {
   finalists: PublicParticipant[];
   canVote: boolean;
   hasVoted: boolean;
+  /** Solo la elección propia del participante autenticado; nunca se envía la de otros. */
+  myChoiceId?: string | null;
 }
 
 export interface TiebreakScoreRow {
@@ -82,6 +86,8 @@ export interface PublicTiebreak {
   status: TiebreakStatus;
   contenders: PublicParticipant[];
   teams: PublicTiebreakTeam[];
+  /** Integrantes visibles por equipo (foto y nombre) para mostrar la alineación. */
+  rosters?: Record<string, PublicParticipant[]>;
   myTeamId: string | null;
   launchAt?: number;
   startAt?: number;
@@ -97,6 +103,16 @@ export interface RevealedCount {
   votes: number;
 }
 
+export interface RevealedTiebreakContributor {
+  participant: PublicParticipant;
+  taps: number;
+}
+
+export interface RevealedTiebreakTeam {
+  finalistId: string;
+  players: RevealedTiebreakContributor[];
+}
+
 export interface PublicRevealed {
   winners: PublicParticipant[];
   method: WinnerMethod;
@@ -105,6 +121,9 @@ export interface PublicRevealed {
     attempts: number;
     scores: TiebreakScoreRow[];
     resolvedBy?: TiebreakResolution;
+    myTeamId?: string | null;
+    contenders?: PublicParticipant[];
+    teams?: RevealedTiebreakTeam[];
   };
 }
 

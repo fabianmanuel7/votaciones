@@ -180,6 +180,108 @@
   background: linear-gradient(90deg, transparent, rgba(232, 195, 106, 0.42), transparent);
 }
 
+@keyframes tap-fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.7);
+    opacity: 1;
+  }
+  18% {
+    transform: translate3d(calc(var(--dx, 0px) * 0.45), -38px, 0) rotate(calc(var(--rot, 180deg) * 0.3)) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--dx, 0px), 260px, 0) rotate(var(--rot, 240deg)) scale(0.8);
+    opacity: 0;
+  }
+}
+
+@keyframes tap-plus {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.7);
+    opacity: 1;
+  }
+  25% {
+    transform: translate3d(-50%, -95%, 0) scale(1.22);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-50%, -185%, 0) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes tap-ripple {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.25);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes chant-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.tap-particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 40;
+  will-change: transform, opacity;
+  animation: tap-fall 880ms cubic-bezier(0.2, 0.7, 0.35, 1) forwards;
+}
+
+.tap-plus-badge {
+  position: fixed;
+  pointer-events: none;
+  z-index: 41;
+  will-change: transform, opacity;
+  animation: tap-plus 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tap-ripple-ring {
+  position: fixed;
+  pointer-events: none;
+  z-index: 39;
+  width: 96px;
+  height: 96px;
+  border-radius: 9999px;
+  border: 3px solid rgba(255, 244, 206, 0.9);
+  will-change: transform, opacity;
+  animation: tap-ripple 480ms ease-out forwards;
+}
+
+.chant-wave-bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform-origin: center;
+  animation: chant-bar 700ms ease-in-out infinite;
+}
+
+@keyframes mystery-pulse {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.mystery-q {
+  animation: mystery-pulse 1.9s ease-in-out infinite;
+}
+
 .safe-top {
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }

@@ -49,6 +49,12 @@ export interface GameSocketState {
     seq: number;
     count: number;
   }) => Promise<Ack<{ accepted: number; serverTime: number }>>;
+  joinTiebreakTeam: (payload: {
+    categoryId: string;
+    round: number;
+    attempt: number;
+    finalistId: string;
+  }) => Promise<Ack<{ version: number; teamId: string }>>;
   sendAdminCommand: (command: AdminCommand) => Promise<Ack<{ version: number }>>;
   forceReconnect: () => void;
 }
@@ -239,6 +245,24 @@ export function useGameSocket(): GameSocketState {
           sock.emit(CLIENT_EVENTS.tiebreakTaps, payload, done);
         },
         4000,
+      );
+    },
+    [],
+  );
+
+  const joinTiebreakTeam = useCallback(
+    (payload: {
+      categoryId: string;
+      round: number;
+      attempt: number;
+      finalistId: string;
+    }): Promise<Ack<{ version: number; teamId: string }>> => {
+      return withTimeout<{ version: number; teamId: string }>(
+        socketRef.current,
+        connectedRef.current,
+        (sock, done) => {
+          sock.emit(CLIENT_EVENTS.tiebreakJoinTeam, payload, done);
+        },
       );
     },
     [],
@@ -467,6 +491,7 @@ export function useGameSocket(): GameSocketState {
     submitSurvey,
     castVote,
     sendTiebreakTaps,
+    joinTiebreakTeam,
     sendAdminCommand,
     forceReconnect,
   };

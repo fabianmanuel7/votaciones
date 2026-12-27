@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { motion } from 'motion/react';
 import {
   COUNTDOWN_MS,
@@ -13,12 +13,11 @@ import type {
   PublicParticipant,
   PublicTiebreak,
   TiebreakProgress,
-  TiebreakScoreRow,
 } from '../../../../shared/types';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useServerClock } from '../../hooks/useServerClock';
-import { Avatar, GalaCard, InlineAlert } from '../ui/GalaUI';
-import { BoltIcon, CrownIcon, SparklesIcon } from '../ui/Icons';
+import { Avatar, GalaCard, GoldButton, InlineAlert } from '../ui/GalaUI';
+import { BoltIcon, SparklesIcon, UsersIcon } from '../ui/Icons';
 import { SuspenseScreen } from './SuspenseScreen';
 
 interface TiebreakScreenProps {
@@ -29,6 +28,7 @@ interface TiebreakScreenProps {
   progress: TiebreakProgress | null;
   clockOffsetMs: number;
   connected: boolean;
+  meId?: string;
   onSendTaps: (payload: {
     categoryId: string;
     round: number;
@@ -36,12 +36,44 @@ interface TiebreakScreenProps {
     seq: number;
     count: number;
   }) => Promise<Ack<{ accepted: number; serverTime: number }>>;
+  onJoinTeam: (payload: {
+    categoryId: string;
+    round: number;
+    attempt: number;
+    finalistId: string;
+  }) => Promise<Ack<{ version: number; teamId: string }>>;
 }
 
 interface PendingBatch {
   seq: number;
   count: number;
 }
+
+interface TapParticle {
+  id: number;
+  x: number;
+  y: number;
+  dx: number;
+  rot: number;
+  glyph: string;
+  color: string;
+  size: number;
+}
+
+interface TapPlus {
+  id: number;
+  x: number;
+  y: number;
+}
+
+interface TapRipple {
+  id: number;
+  x: number;
+  y: number;
+}
+
+const PARTICLE_GLYPHS = ['✦', '★', '◆', '●', '✨'];
+const PARTICLE_COLORS = ['#fff1c5', '#f6dc9a', '#e8c36a', '#ff9db1', '#7ae4b3'];
 
 export function TiebreakScreen({
   current,
@@ -51,14 +83,24 @@ export function TiebreakScreen({
   progress,
   clockOffsetMs,
   connected,
+  meId,
   onSendTaps,
+  onJoinTeam,
 }: TiebreakScreenProps) {
   const reducedMotion = useReducedMotion();
   const [localTaps, setLocalTaps] = useState(0);
   const [acceptedTaps, setAcceptedTaps] = useState(0);
   const [tapPulseKey, setTapPulseKey] = useState(0);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
+  const [particles, setParticles] = useState<TapParticle[]>([]);
+  const [plusBadges, setPlusBadges] = useState<TapPlus[]>([]);
+  const [ripples, setRipples] = useState<TapRipple[]>([]);
+
+  const fxSeqRef = useRef(0);
+  const cleanupTimersRef = useRef<number[]>([]);
   const queuedTapsRef = useRef(0);
   const seqRef = useRef(0);
   const inFlightBatchRef = useRef<PendingBatch | null>(null);
@@ -76,6 +118,15 @@ export function TiebreakScreen({
 
   const attemptKey = `${categoryId ?? ''}|${round}|${attempt}`;
 
+  useEffect(() => {
+    return () => {
+      for (const id of cleanupTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      cleanupTimersRef.current = [];
+    };
+  }, []);
+
   // Reset tap counters on new attempt/category/round
   useEffect(() => {
     if (activeAttemptKeyRef.current !== attemptKey) {
@@ -87,6 +138,10 @@ export function TiebreakScreen({
       setLocalTaps(0);
       setAcceptedTaps(0);
       setSyncError(null);
+      setJoinError(null);
+      setParticles([]);
+      setPlusBadges([]);
+      setRipples([]);
     }
   }, [attemptKey]);
 
@@ -113,25 +168,7 @@ export function TiebreakScreen({
 
   const activeResult = relevantProgress?.result ?? tiebreak?.result;
 
-  const scoreMap = useMemo(() => {
-    const map = new Map<string, TiebreakScoreRow>();
-    if (activeResult?.scores) {
-      for (const row of activeResult.scores) {
-        map.set(row.finalistId, row);
-      }
-    }
-    return map;
-  }, [activeResult]);
-
   const contenders: PublicParticipant[] = tiebreak?.contenders ?? [];
-  const maxScore = useMemo(() => {
-    let best = 0;
-    for (const c of contenders) {
-      const s = scoreMap.get(c.id)?.score ?? 0;
-      if (s > best) best = s;
-    }
-    return Math.max(best, 1);
-  }, [contenders, scoreMap]);
 
   const startAt =
     tiebreak?.startAt ??
@@ -220,6 +257,47 @@ export function TiebreakScreen({
     };
   }, [categoryId, round, tiebreak, status, myTeamId, onSendTaps]);
 
+  const spawnTapEffects = (clientX: number, clientY: number) => {
+    if (reducedMotion) return;
+    const x = clientX > 0 ? clientX : window.innerWidth / 2;
+    const y = clientY > 0 ? clientY : window.innerHeight / 2;
+
+    const batchParticles: TapParticle[] = [];
+    const particleCount = 4;
+    for (let i = 0; i < particleCount; i++) {
+      fxSeqRef.current += 1;
+      batchParticles.push({
+        id: fxSeqRef.current,
+        x: x + (Math.random() - 0.5) * 44,
+        y: y + (Math.random() - 0.5) * 20,
+        dx: Math.round((Math.random() - 0.5) * 140),
+        rot: Math.round((Math.random() - 0.5) * 480),
+        glyph: PARTICLE_GLYPHS[Math.floor(Math.random() * PARTICLE_GLYPHS.length)],
+        color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
+        size: 16 + Math.floor(Math.random() * 14),
+      });
+    }
+
+    fxSeqRef.current += 1;
+    const plusId = fxSeqRef.current;
+    fxSeqRef.current += 1;
+    const rippleId = fxSeqRef.current;
+
+    const pIds = new Set(batchParticles.map((p) => p.id));
+
+    setParticles((prev) => [...prev.slice(-24), ...batchParticles]);
+    setPlusBadges((prev) => [...prev.slice(-8), { id: plusId, x, y }]);
+    setRipples((prev) => [...prev.slice(-5), { id: rippleId, x, y }]);
+
+    const timer = window.setTimeout(() => {
+      setParticles((prev) => prev.filter((p) => !pIds.has(p.id)));
+      setPlusBadges((prev) => prev.filter((b) => b.id !== plusId));
+      setRipples((prev) => prev.filter((r) => r.id !== rippleId));
+      cleanupTimersRef.current = cleanupTimersRef.current.filter((t) => t !== timer);
+    }, 920);
+    cleanupTimersRef.current.push(timer);
+  };
+
   const handleTapPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary) return;
     if (!canTapNow) return;
@@ -227,6 +305,26 @@ export function TiebreakScreen({
     queuedTapsRef.current += 1;
     setLocalTaps((prev) => prev + 1);
     setTapPulseKey((prev) => prev + 1);
+    spawnTapEffects(event.clientX, event.clientY);
+  };
+
+  const handleJoinTeam = async (finalistId: string) => {
+    if (!categoryId || !tiebreak || joiningId !== null) return;
+    setJoinError(null);
+    setJoiningId(finalistId);
+    try {
+      const ack = await onJoinTeam({
+        categoryId,
+        round,
+        attempt: tiebreak.attempt,
+        finalistId,
+      });
+      if (!ack.ok) {
+        setJoinError(ack.message || 'No pudimos unirte a ese equipo. Inténtalo de nuevo.');
+      }
+    } finally {
+      setJoiningId(null);
+    }
   };
 
   // Roulette highlight index synced to rouletteEndsAt
@@ -235,7 +333,6 @@ export function TiebreakScreen({
     const endsAt = tiebreak?.rouletteEndsAt ?? serverNow + ROULETTE_MS;
     const remaining = Math.max(0, endsAt - serverNow);
     const elapsed = Math.max(0, ROULETTE_MS - remaining);
-    // Decelerates smoothly as elapsed approaches ROULETTE_MS
     const progressRatio = Math.min(1, elapsed / ROULETTE_MS);
     const eased = 1 - Math.pow(1 - progressRatio, 2.2);
     const totalSteps = contenders.length * 6;
@@ -265,8 +362,10 @@ export function TiebreakScreen({
   }
 
   const myContender = contenders.find((c) => c.id === myTeamId) ?? null;
+  const canJoinTeam =
+    !myTeamId && (status === 'ready' || status === 'countdown' || status === 'active');
 
-  const renderContenderCards = (showScores: boolean) => (
+  const renderContenderCards = (mode: 'plain' | 'live_mystery' | 'sealed') => (
     <div
       className={`grid gap-3 ${
         contenders.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'
@@ -274,65 +373,121 @@ export function TiebreakScreen({
     >
       {contenders.map((contender, idx) => {
         const isMyTeam = myTeamId === contender.id;
-        const row = scoreMap.get(contender.id);
         const isRouletteHighlighted = status === 'roulette' && idx === rouletteIndex;
-        const isLeader =
-          status === 'finished' &&
-          Boolean(activeResult && !activeResult.tied && activeResult.leaderIds.includes(contender.id));
+        const roster = tiebreak.rosters?.[contender.id] ?? [];
 
         return (
-          <div
-            key={contender.id}
-            className={`relative flex flex-col items-center gap-2 rounded-3xl border p-3.5 text-center transition-transform ${
-              isRouletteHighlighted
-                ? 'scale-[1.04] border-gold-bright bg-gold/25 shadow-[0_0_32px_rgba(232,195,106,0.55)]'
-                : isLeader
-                  ? 'border-gold-bright bg-gold/18 shadow-[0_0_26px_rgba(232,195,106,0.35)]'
+          <div key={contender.id} className="flex flex-col gap-2 min-w-0">
+            <div
+              className={`relative flex flex-col items-center gap-2.5 rounded-3xl border p-3.5 text-center transition-transform ${
+                isRouletteHighlighted
+                  ? 'scale-[1.04] border-gold-bright bg-gold/25 shadow-[0_0_32px_rgba(232,195,106,0.55)]'
                   : isMyTeam
                     ? 'border-gold-bright bg-gold/14'
                     : 'surface-card border-gold/25'
-            }`}
-          >
-            {isMyTeam && (
-              <span className="rounded-full bg-gold-bright px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-obsidian">
-                Tu equipo
-              </span>
-            )}
-            {isLeader && !isMyTeam && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-soft/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-soft">
-                <CrownIcon className="h-3 w-3" />
-                Líder
-              </span>
-            )}
+              }`}
+            >
+              {isMyTeam && (
+                <span className="rounded-full bg-gold-bright px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-obsidian">
+                  Tu equipo
+                </span>
+              )}
 
-            <Avatar
-              src={contender.photo || contender.thumb}
-              name={contender.name}
-              size="lg"
-              ring={isMyTeam || isRouletteHighlighted || isLeader}
-            />
+              <Avatar
+                src={contender.photo || contender.thumb}
+                name={contender.name}
+                size="lg"
+                ring={isMyTeam || isRouletteHighlighted}
+              />
 
-            <p className="w-full break-words font-display text-sm sm:text-base font-bold leading-snug text-ivory">
-              {contender.name}
-            </p>
+              <p className="w-full break-words font-display text-sm sm:text-base font-bold leading-snug text-ivory">
+                {contender.name}
+              </p>
 
-            {showScores && row && (
-              <div className="w-full space-y-1.5 pt-1">
-                <div className="flex items-baseline justify-center gap-1 text-gold-bright">
-                  <span className="font-display text-xl font-bold tabular-nums">
-                    {row.score.toFixed(1)}
-                  </span>
-                  <span className="text-[11px] font-semibold text-sand">pts</span>
+              {mode === 'sealed' && (
+                <div className="w-full space-y-1.5 pt-1">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/45 bg-gradient-to-br from-gold/20 via-velvet to-wine/40 shadow-[0_0_24px_-6px_rgba(232,195,106,0.45)]">
+                    <span className="mystery-q font-display text-3xl font-black leading-none text-gold-gradient">
+                      ?
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-sand/85">
+                    Resultado oculto
+                  </p>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full origin-left rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-bright transition-transform duration-150"
-                    style={{ transform: `scaleX(${Math.min(1, row.score / maxScore)})` }}
-                  />
+              )}
+
+              {mode === 'live_mystery' && (
+                <div className="w-full space-y-1.5 pt-1">
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <motion.div
+                      animate={
+                        reducedMotion
+                          ? undefined
+                          : { scaleX: [0.3, 0.92, 0.45, 0.85, 0.35] }
+                      }
+                      transition={{
+                        duration: 2.1,
+                        repeat: Infinity,
+                        delay: idx * 0.35,
+                        ease: 'easeInOut',
+                      }}
+                      className="h-full origin-left rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-bright"
+                    />
+                  </div>
+                  <p className="text-[11px] font-semibold text-gold-bright">
+                    ¡Sumando toques…!
+                  </p>
                 </div>
-                <p className="text-[11px] text-sand/85 tabular-nums">
-                  {row.taps} toques · base {row.base}
-                </p>
+              )}
+
+              {canJoinTeam && (
+                <GoldButton
+                  size="sm"
+                  fullWidth
+                  disabled={joiningId !== null}
+                  onClick={() => void handleJoinTeam(contender.id)}
+                  className="mt-1 text-xs"
+                >
+                  <UsersIcon className="h-3.5 w-3.5 shrink-0" />
+                  {joiningId === contender.id ? 'Uniéndote…' : 'Unirme'}
+                </GoldButton>
+              )}
+            </div>
+
+            {/* Compact team roster: photo + name underneath each team card */}
+            {roster.length > 0 && (
+              <div className="rounded-2xl border border-gold/18 bg-obsidian/65 p-2.5">
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {roster.map((member) => {
+                    const isMe = Boolean(meId && member.id === meId);
+                    return (
+                      <li
+                        key={member.id}
+                        className={`flex items-center gap-2 rounded-xl px-2 py-1.5 min-w-0 ${
+                          isMe
+                            ? 'border border-gold/40 bg-gold/14'
+                            : 'bg-white/[0.03]'
+                        }`}
+                      >
+                        <Avatar
+                          src={member.thumb || member.photo}
+                          name={member.name}
+                          size="xs"
+                          ring={isMe}
+                        />
+                        <span
+                          className={`truncate text-xs font-semibold ${
+                            isMe ? 'text-gold-bright' : 'text-ivory/90'
+                          }`}
+                        >
+                          {member.name}
+                          {isMe ? ' (Tú)' : ''}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
           </div>
@@ -341,10 +496,45 @@ export function TiebreakScreen({
     </div>
   );
 
-  // Active battle view for players ON a team: GIANT tap button
+  // Active battle view for players ON a team: GIANT tap button with falling particles!
   if (status === 'active' && myContender) {
     return (
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 min-h-[calc(100dvh-110px)]">
+        {/* Tap feedback overlay */}
+        {ripples.map((r) => (
+          <span
+            key={r.id}
+            className="tap-ripple-ring"
+            style={{ left: `${r.x}px`, top: `${r.y}px` }}
+            aria-hidden="true"
+          />
+        ))}
+        {particles.map((p) => {
+          const style: CSSProperties = {
+            left: `${p.x}px`,
+            top: `${p.y}px`,
+            color: p.color,
+            fontSize: `${p.size}px`,
+            ['--dx' as string]: `${p.dx}px`,
+            ['--rot' as string]: `${p.rot}deg`,
+          };
+          return (
+            <span key={p.id} className="tap-particle" style={style} aria-hidden="true">
+              {p.glyph}
+            </span>
+          );
+        })}
+        {plusBadges.map((b) => (
+          <span
+            key={b.id}
+            className="tap-plus-badge font-display text-2xl font-black text-ivory drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+            style={{ left: `${b.x}px`, top: `${b.y}px` }}
+            aria-hidden="true"
+          >
+            +1
+          </span>
+        ))}
+
         <div className="flex items-center justify-between rounded-2xl border border-gold/35 bg-obsidian/80 px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <Avatar
@@ -381,6 +571,11 @@ export function TiebreakScreen({
           />
         </div>
 
+        <p className="text-center text-xs sm:text-sm font-semibold text-gold-bright">
+          ¡Pulsa rápido el botón para que gane{' '}
+          <strong className="text-ivory">{myContender.name}</strong>!
+        </p>
+
         {syncError && <InlineAlert tone="warning">{syncError}</InlineAlert>}
 
         {/* GIANT TAP BUTTON */}
@@ -396,16 +591,27 @@ export function TiebreakScreen({
             initial={reducedMotion ? false : { scale: 1.09, opacity: 1 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.14 }}
-            className="flex flex-col items-center gap-2"
+            className="flex flex-col items-center gap-2.5"
           >
-            <BoltIcon className="h-14 w-14 text-obsidian drop-shadow-sm" />
+            <Avatar
+              src={myContender.photo || myContender.thumb}
+              name={myContender.name}
+              size="lg"
+              ring
+            />
+            <span className="font-display text-lg font-extrabold text-obsidian/90 leading-tight">
+              ¡Vamos, {myContender.name}!
+            </span>
             <span className="font-display text-4xl sm:text-5xl font-black tracking-[0.04em] text-obsidian">
               ¡TOCA!
             </span>
-            <span className="font-display text-5xl sm:text-6xl font-black tabular-nums leading-none text-obsidian">
-              {localTaps}
-            </span>
-            <span className="text-sm font-bold uppercase tracking-[0.12em] text-obsidian/80">
+            <div className="inline-flex items-center gap-2">
+              <BoltIcon className="h-7 w-7 text-obsidian" />
+              <span className="font-display text-5xl sm:text-6xl font-black tabular-nums leading-none text-obsidian">
+                {localTaps}
+              </span>
+            </div>
+            <span className="text-xs font-bold uppercase tracking-[0.14em] text-obsidian/80">
               Tus toques
             </span>
           </motion.div>
@@ -419,8 +625,8 @@ export function TiebreakScreen({
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-4">
-      <GalaCard highlight className="text-center py-5 space-y-2">
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      <GalaCard highlight className="text-center py-5 space-y-2.5">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/12 px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-gold-bright">
           <BoltIcon className="h-3.5 w-3.5" />
           Desempate · Intento {tiebreak.attempt} de {tiebreak.maxAttempts}
@@ -430,8 +636,10 @@ export function TiebreakScreen({
         </h1>
 
         {status === 'ready' && (
-          <p className="text-sm sm:text-[15px] text-sand">
-            Esperando que el admin lance la batalla.
+          <p className="text-sm sm:text-[15px] text-sand leading-relaxed">
+            {myContender
+              ? `Estás en el equipo de ${myContender.name} porque votaste por esa persona. Esperando que el admin lance la batalla.`
+              : '¡Hubo empate! Como no votaste por ninguno de los empatados, elige el equipo que quieres apoyar.'}
           </p>
         )}
 
@@ -447,15 +655,17 @@ export function TiebreakScreen({
               {countdownNumber}
             </motion.div>
             <p className="mt-2 text-sm font-bold uppercase tracking-[0.14em] text-gold-bright">
-              ¡Prepárate!
+              {myContender
+                ? `¡Prepárate para pulsar por ${myContender.name}!`
+                : '¡Prepárate! Elige un equipo abajo'}
             </p>
           </div>
         )}
 
         {status === 'active' && !myContender && (
           <div className="space-y-2 pt-1">
-            <p className="text-sm text-sand">
-              Sigue la batalla en vivo entre los equipos.
+            <p className="text-sm text-sand leading-relaxed">
+              ¡La batalla está en marcha! Elige un equipo abajo para ayudarle pulsando rápido su botón.
             </p>
             <p className="font-display text-4xl font-black text-gold-bright tabular-nums">
               {tapWindowSeconds}s
@@ -467,7 +677,7 @@ export function TiebreakScreen({
           <p className="text-sm sm:text-[15px] font-semibold text-ivory">
             {activeResult?.tied
               ? '¡Hubo empate otra vez! Espera la decisión del administrador.'
-              : 'Batalla terminada. Estos son los puntajes de la ronda.'}
+              : '¡Batalla terminada! Los resultados están sellados hasta que el anfitrión los revele.'}
           </p>
         )}
 
@@ -479,18 +689,25 @@ export function TiebreakScreen({
         )}
       </GalaCard>
 
-      {renderContenderCards(status === 'active' || status === 'finished')}
+      {joinError && <InlineAlert tone="error">{joinError}</InlineAlert>}
 
-      {status === 'ready' && (
-        <GalaCard className="text-center text-sm text-sand space-y-1">
+      {renderContenderCards(
+        status === 'finished' ? 'sealed' : status === 'active' ? 'live_mystery' : 'plain',
+      )}
+
+      {(status === 'ready' || canJoinTeam) && (
+        <GalaCard className="text-center text-sm text-sand space-y-1.5 leading-relaxed">
           {myContender ? (
             <p>
-              Defiendes a <strong className="text-gold-bright">{myContender.name}</strong>. Cuando
-              llegue a 0, toca el botón gigante tan rápido como puedas con un solo dedo.
+              Para el desempate tienes que pulsar rápido el botón de{' '}
+              <strong className="text-gold-bright">{myContender.name}</strong> para que gane tu
+              equipo. Usa un solo dedo cuando empiece la cuenta.
             </p>
           ) : (
             <p>
-              Esta vez miras las barras en vivo mientras los equipos compiten.
+              Cuando hay empate, cada quien pertenece al equipo de quien votó. Como no votaste por
+              ninguno de los empatados, puedes <strong className="text-gold-bright">elegir cualquier equipo</strong>{' '}
+              (no importa si quedan desbalanceados) y ayudarle tocando rápido su botón.
             </p>
           )}
         </GalaCard>

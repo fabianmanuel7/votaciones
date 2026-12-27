@@ -87,8 +87,8 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
       fieldSize: 1024 * 1024,
       fields: 10,
       fileSize: 8 * 1024 * 1024,
-      files: 2,
-      parts: 12,
+      files: 3,
+      parts: 14,
     },
   });
 
@@ -110,6 +110,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     const fields: Record<string, string> = {};
     let photo: Buffer | null = null;
     let thumb: Buffer | null = null;
+    let audio: { buffer: Buffer; mimeType?: string; filename?: string } | null = null;
     try {
       const parts = req.parts();
       for await (const part of parts) {
@@ -117,6 +118,9 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
           const buffer = await part.toBuffer();
           if (part.fieldname === 'photo') photo = buffer;
           else if (part.fieldname === 'thumb') thumb = buffer;
+          else if (part.fieldname === 'audio' && buffer.length > 0) {
+            audio = { buffer, mimeType: part.mimetype, filename: part.filename };
+          }
         } else if (typeof part.value === 'string') {
           fields[part.fieldname] = part.value;
         } else if (part.value !== undefined) {
@@ -136,6 +140,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         age,
         photo: photo ?? Buffer.alloc(0),
         thumb: thumb ?? Buffer.alloc(0),
+        audio,
       });
       reply.setCookie(PARTICIPANT_COOKIE, result.token, {
         path: '/',
@@ -167,6 +172,20 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
       return reply.send(createReadStream(info.absolutePath));
     },
   );
+
+  app.get<{ Params: { id: string } }>('/api/audio/:id', async (req, reply) => {
+    const id = req.params.id;
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) {
+      return reply.code(404).send({ error: 'NOT_FOUND', message: 'Audio no encontrado.' });
+    }
+    const info = engine.getAudioInfo(id);
+    if (!info) {
+      return reply.code(404).send({ error: 'NOT_FOUND', message: 'Audio no encontrado.' });
+    }
+    reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    reply.type(info.contentType);
+    return reply.send(createReadStream(info.absolutePath));
+  });
 
   app.post('/api/admin/login', async (req, reply) => {
     const parsed = loginSchema.safeParse(req.body);

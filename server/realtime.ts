@@ -95,6 +95,13 @@ const tapsSchema = z.object({
   count: z.number().int().min(1).max(50),
 });
 
+const joinTeamSchema = z.object({
+  categoryId: z.string().min(1).max(80),
+  round: z.number().int().min(0),
+  attempt: z.number().int().min(1).max(10),
+  finalistId: z.string().min(1).max(80),
+});
+
 const timePingSchema = z.object({
   client: z.number().finite(),
 });
@@ -289,7 +296,27 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
   };
 
   const onProgress = (progress: TiebreakProgress): void => {
-    io.emit('tiebreak:progress', progress);
+    const publicProgress: TiebreakProgress =
+      progress.result && !progress.result.tied && progress.status === 'finished'
+        ? {
+            categoryId: progress.categoryId,
+            round: progress.round,
+            attempt: progress.attempt,
+            status: progress.status,
+            serverTime: progress.serverTime,
+          }
+        : progress.status === 'active'
+          ? {
+              categoryId: progress.categoryId,
+              round: progress.round,
+              attempt: progress.attempt,
+              status: progress.status,
+              serverTime: progress.serverTime,
+            }
+          : progress;
+    for (const socket of io.sockets.sockets.values()) {
+      socket.emit('tiebreak:progress', socket.data?.isAdmin ? progress : publicProgress);
+    }
   };
 
   engine.on('change', onChange);
@@ -423,6 +450,32 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
         }
       } catch (err) {
         logUnexpected('tiebreak:taps', err);
+        if (typeof ack === 'function') ack(toAckError(err));
+      }
+    });
+
+    socket.on('tiebreak:join_team', (payload, ack) => {
+      const parsed = joinTeamSchema.safeParse(payload);
+      if (!parsed.success) {
+        if (typeof ack === 'function') {
+          ack({ ok: false, code: 'INVALID_INPUT', message: 'Equipo inválido.' });
+        }
+        return;
+      }
+      const participantId = socket.data.participantId;
+      if (!participantId) {
+        if (typeof ack === 'function') {
+          ack({ ok: false, code: 'NOT_REGISTERED', message: 'Primero completa tu registro.' });
+        }
+        return;
+      }
+      try {
+        const result = engine.joinTiebreakTeam(participantId, parsed.data);
+        if (typeof ack === 'function') {
+          ack({ ok: true, version: result.version, teamId: result.teamId });
+        }
+      } catch (err) {
+        logUnexpected('tiebreak:join_team', err);
         if (typeof ack === 'function') ack(toAckError(err));
       }
     });

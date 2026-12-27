@@ -368,14 +368,20 @@ export function AdminControlSection({
         }
         if (tb.status === 'finished' || tb.status === 'resolved') {
           return (
-            <GoldButton
-              size="lg"
-              fullWidth
-              disabled={busy}
-              onClick={() => void onCommand({ type: 'final:reveal' })}
-            >
-              Revelar ganador
-            </GoldButton>
+            <div className="space-y-2">
+              <InlineAlert tone="info" className="text-center text-xs sm:text-sm">
+                Los puntajes están ocultos (<strong className="text-gold-bright">?</strong>) en los
+                celulares hasta que pulses <strong className="text-ivory">Revelar ganador</strong>.
+              </InlineAlert>
+              <GoldButton
+                size="lg"
+                fullWidth
+                disabled={busy}
+                onClick={() => void onCommand({ type: 'final:reveal' })}
+              >
+                Revelar ganador
+              </GoldButton>
+            </div>
           );
         }
         return null;

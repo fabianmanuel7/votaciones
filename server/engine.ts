@@ -94,6 +94,7 @@ interface ParticipantRow {
   age: number;
   photo: string;
   thumb: string;
+  victory_audio: string | null;
   joined_at: number;
   active: number;
   is_bot: number;
@@ -295,6 +296,34 @@ export class GameEngine extends EventEmitter {
     return { absolutePath, contentType };
   }
 
+  getAudioInfo(
+    participantId: string,
+  ): { absolutePath: string; contentType: string } | null {
+    const row = this.getParticipant(participantId);
+    if (!row || !row.victory_audio) return null;
+    const filename = path.basename(row.victory_audio);
+    const absolutePath = path.join(this.config.photosDir, filename);
+    if (!existsSync(absolutePath)) return null;
+    const ext = path.extname(filename).toLowerCase();
+    const contentType =
+      ext === '.webm'
+        ? 'audio/webm'
+        : ext === '.ogg'
+          ? 'audio/ogg'
+          : ext === '.m4a'
+            ? 'audio/mp4'
+            : ext === '.mp4'
+              ? 'audio/mp4'
+              : ext === '.mp3'
+                ? 'audio/mpeg'
+                : ext === '.wav'
+                  ? 'audio/wav'
+                  : ext === '.aac'
+                    ? 'audio/aac'
+                    : 'application/octet-stream';
+    return { absolutePath, contentType };
+  }
+
   /* ------------------------------------------------------------------ */
   /* Utilidades internas                                                  */
   /* ------------------------------------------------------------------ */
@@ -314,7 +343,7 @@ export class GameEngine extends EventEmitter {
   private getParticipant(id: string): ParticipantRow | undefined {
     return this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
          FROM participant WHERE id = ?`,
       )
       .get(id) as ParticipantRow | undefined;
@@ -328,7 +357,7 @@ export class GameEngine extends EventEmitter {
   private getActiveParticipants(): ParticipantRow[] {
     return this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
          FROM participant WHERE active = 1 ORDER BY joined_at ASC, id ASC`,
       )
       .all() as ParticipantRow[];
@@ -359,7 +388,7 @@ export class GameEngine extends EventEmitter {
   private getActiveFinalists(categoryId: string): ParticipantRow[] {
     return this.db
       .prepare(
-        `SELECT p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.joined_at, p.active, p.is_bot
+        `SELECT p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.joined_at, p.active, p.is_bot
          FROM finalist f
          JOIN participant p ON p.id = f.participant_id AND p.active = 1
          WHERE f.category_id = ?
@@ -377,7 +406,7 @@ export class GameEngine extends EventEmitter {
     const rows = this.db
       .prepare(
         `SELECT w.id AS winner_id, w.round AS winner_round, w.method AS winner_method,
-                p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.joined_at, p.active, p.is_bot
+                p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.joined_at, p.active, p.is_bot
          FROM winner w
          JOIN participant p ON p.id = w.participant_id AND p.active = 1
          WHERE w.category_id = ? AND w.archived = 0
@@ -397,6 +426,7 @@ export class GameEngine extends EventEmitter {
         age: row.age,
         photo: row.photo,
         thumb: row.thumb,
+        victory_audio: row.victory_audio,
         joined_at: row.joined_at,
         active: row.active,
         is_bot: row.is_bot,
@@ -531,6 +561,56 @@ export class GameEngine extends EventEmitter {
     return Object.fromEntries(rows.map((r) => [r.teamId, r.taps]));
   }
 
+  private getRevealedTiebreakTeams(
+    categoryId: string,
+    round: number,
+    attempt: number,
+    tiebreak: TiebreakState,
+  ): Array<{ finalistId: string; players: Array<{ participant: PublicParticipant; taps: number }> }> {
+    const scoreRows = this.db
+      .prepare(
+        `SELECT voter_id AS voterId, team_id AS teamId, taps
+         FROM tiebreak_score
+         WHERE category_id = ? AND round = ? AND attempt = ?`,
+      )
+      .all(categoryId, round, attempt) as Array<{
+      voterId: string;
+      teamId: string;
+      taps: number;
+    }>;
+    const tapsByVoter = new Map<string, number>();
+    const playersByTeam = new Map<string, Set<string>>();
+    for (const finalistId of tiebreak.contenders) {
+      playersByTeam.set(finalistId, new Set());
+    }
+    for (const [voterId, teamId] of Object.entries(tiebreak.teams)) {
+      const set = playersByTeam.get(teamId);
+      if (set) set.add(voterId);
+    }
+    for (const row of scoreRows) {
+      tapsByVoter.set(row.voterId, row.taps);
+      const set = playersByTeam.get(row.teamId);
+      if (set) set.add(row.voterId);
+    }
+    return tiebreak.contenders.map((finalistId) => {
+      const memberSet = playersByTeam.get(finalistId) ?? new Set<string>();
+      const players: Array<{ participant: PublicParticipant; taps: number }> = [];
+      for (const voterId of memberSet) {
+        const pRow = this.getParticipant(voterId);
+        if (!pRow) continue;
+        players.push({
+          participant: this.publicParticipant(pRow),
+          taps: tapsByVoter.get(voterId) ?? 0,
+        });
+      }
+      players.sort(
+        (a, b) =>
+          b.taps - a.taps || a.participant.name.localeCompare(b.participant.name, 'es'),
+      );
+      return { finalistId, players };
+    });
+  }
+
   private getBallotOrderedFinalists(
     categoryId: string,
     round: number,
@@ -598,6 +678,10 @@ export class GameEngine extends EventEmitter {
     return `/api/photos/${encodeURIComponent(participantId)}?size=thumb`;
   }
 
+  private audioUrl(participantId: string): string {
+    return `/api/audio/${encodeURIComponent(participantId)}`;
+  }
+
   private publicParticipant(row: ParticipantRow, isNew = false): PublicParticipant {
     return {
       id: row.id,
@@ -606,6 +690,7 @@ export class GameEngine extends EventEmitter {
       thumb: this.thumbUrl(row.id),
       joinedAt: row.joined_at,
       ...(isNew ? { isNew: true } : {}),
+      ...(row.victory_audio ? { victoryAudio: this.audioUrl(row.id) } : {}),
     };
   }
 
@@ -870,6 +955,7 @@ export class GameEngine extends EventEmitter {
     age: number;
     photo: Buffer;
     thumb: Buffer;
+    audio?: { buffer: Buffer; mimeType?: string; filename?: string } | null;
   }): RegisterResponse {
     if (!input.photo || input.photo.length < 3 || !input.thumb || input.thumb.length < 3) {
       throw new EngineError('PHOTO_REQUIRED', 'La foto es obligatoria.');
@@ -880,6 +966,26 @@ export class GameEngine extends EventEmitter {
     const isJpeg = (buf: Buffer) => buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
     if (!isJpeg(input.photo) || !isJpeg(input.thumb)) {
       throw new EngineError('INVALID_PHOTO', 'La foto debe ser una imagen JPEG válida.');
+    }
+
+    let audioExt: string | null = null;
+    const audioBuf = input.audio?.buffer;
+    if (audioBuf && audioBuf.length > 0) {
+      if (audioBuf.length > 4 * 1024 * 1024) {
+        throw new EngineError('AUDIO_TOO_LARGE', 'La nota de voz es demasiado grande (máximo 4 MB).');
+      }
+      const mime = (input.audio?.mimeType ?? '').toLowerCase();
+      const origExt = path.extname(input.audio?.filename ?? '').toLowerCase();
+      if (mime.includes('webm') || origExt === '.webm') audioExt = '.webm';
+      else if (mime.includes('ogg') || origExt === '.ogg' || origExt === '.opus') audioExt = '.ogg';
+      else if (mime.includes('m4a') || origExt === '.m4a') audioExt = '.m4a';
+      else if (mime.includes('mp4') || origExt === '.mp4') audioExt = '.mp4';
+      else if (mime.includes('mpeg') || mime.includes('mp3') || origExt === '.mp3') audioExt = '.mp3';
+      else if (mime.includes('wav') || origExt === '.wav') audioExt = '.wav';
+      else if (mime.includes('aac') || origExt === '.aac') audioExt = '.aac';
+      else {
+        throw new EngineError('INVALID_AUDIO', 'Formato de audio no compatible. Usa MP3, M4A, WAV, OGG o WebM.');
+      }
     }
 
     const name = this.validateName(input.name);
@@ -899,22 +1005,31 @@ export class GameEngine extends EventEmitter {
     const tokenHash = hashToken(token);
     const photoFile = `${id}.jpg`;
     const thumbFile = `${id}_t.jpg`;
+    const audioFile = audioExt && audioBuf ? `${id}_chant${audioExt}` : null;
     mkdirSync(this.config.photosDir, { recursive: true });
     const photoPath = path.join(this.config.photosDir, photoFile);
     const thumbPath = path.join(this.config.photosDir, thumbFile);
+    const audioPath = audioFile ? path.join(this.config.photosDir, audioFile) : null;
     writeFileSync(photoPath, input.photo);
     writeFileSync(thumbPath, input.thumb);
+    if (audioPath && audioBuf) {
+      writeFileSync(audioPath, audioBuf);
+    }
 
     try {
       const info = this.transact(() => {
         const now = this.now();
         this.db
           .prepare(
-            `INSERT INTO participant (id, token_hash, name, age, photo, thumb, joined_at, active, is_bot)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)`,
+            `INSERT INTO participant (id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
           )
-          .run(id, tokenHash, name, input.age, photoFile, thumbFile, now);
-        this.log(`participant:${id}`, 'participant:register', { name, phase: state.phase });
+          .run(id, tokenHash, name, input.age, photoFile, thumbFile, audioFile, now);
+        this.log(`participant:${id}`, 'participant:register', {
+          name,
+          phase: state.phase,
+          hasAudio: Boolean(audioFile),
+        });
         return this.commitState(state.phase, state.category_id, state.round, parseData(state.data), 'participant:register');
       });
       this.afterCommit(info);
@@ -922,6 +1037,7 @@ export class GameEngine extends EventEmitter {
       try {
         if (existsSync(photoPath)) unlinkSync(photoPath);
         if (existsSync(thumbPath)) unlinkSync(thumbPath);
+        if (audioPath && existsSync(audioPath)) unlinkSync(audioPath);
       } catch {
         /* limpieza best-effort */
       }
@@ -935,7 +1051,7 @@ export class GameEngine extends EventEmitter {
     if (!token) return undefined;
     const row = this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
          FROM participant WHERE token_hash = ? AND active = 1`,
       )
       .get(hashToken(token)) as ParticipantRow | undefined;
@@ -1317,6 +1433,70 @@ export class GameEngine extends EventEmitter {
     });
     this.afterCommit(info, { backup: false });
     return { version: info.version };
+  }
+
+  joinTiebreakTeam(
+    participantId: string,
+    input: { categoryId: string; round: number; attempt: number; finalistId: string },
+  ): { version: number; teamId: string } {
+    const participant = this.getActiveParticipant(participantId);
+    if (!participant) {
+      throw new EngineError('NOT_REGISTERED', 'Primero completa tu registro.', 403);
+    }
+    const state = this.getState();
+    if (state.phase !== 'FINAL.DESEMPATE' || !state.category_id) {
+      throw new EngineError('INVALID_PHASE', 'No hay desempate en curso.', 409);
+    }
+    const data = parseData(state.data);
+    const tb = data.tiebreak;
+    if (!tb) throw new EngineError('INVALID_PHASE', 'No hay desempate en curso.', 409);
+    if (
+      input.categoryId !== state.category_id ||
+      input.round !== state.round ||
+      input.attempt !== tb.attempt
+    ) {
+      throw new EngineError('STALE_TIEBREAK', 'Este desempate ya cambió.', 409);
+    }
+    if (tb.status !== 'ready' && tb.status !== 'countdown' && tb.status !== 'active') {
+      throw new EngineError('TAPS_CLOSED', 'El desempate ya terminó.', 409);
+    }
+    if (!tb.contenders.includes(input.finalistId)) {
+      throw new EngineError('INVALID_TEAM', 'Ese finalista no está en el desempate.', 400);
+    }
+    const existing = tb.teams[participantId];
+    if (existing) {
+      if (existing === input.finalistId) {
+        return { version: state.version, teamId: existing };
+      }
+      throw new EngineError('ALREADY_IN_TEAM', 'Ya formas parte del equipo seleccionado.', 409);
+    }
+
+    const teams: Record<string, string> = { ...tb.teams, [participantId]: input.finalistId };
+    const baseCounts: Record<string, number> = { ...(tb.baseCounts ?? {}) };
+    if (tb.status === 'countdown' || tb.status === 'active') {
+      baseCounts[input.finalistId] = (baseCounts[input.finalistId] ?? 0) + 1;
+    }
+    data.tiebreak = { ...tb, teams, baseCounts };
+
+    const info = this.transact(() => {
+      this.log(`participant:${participantId}`, 'tiebreak:join_team', {
+        categoryId: state.category_id,
+        attempt: tb.attempt,
+        finalistId: input.finalistId,
+      });
+      return this.commitState(
+        'FINAL.DESEMPATE',
+        state.category_id,
+        state.round,
+        data,
+        'tiebreak:join_team',
+      );
+    });
+    this.afterCommit(info, { backup: false });
+    if (tb.status === 'active') {
+      this.scheduleProgress();
+    }
+    return { version: info.version, teamId: input.finalistId };
   }
 
   recordTaps(
@@ -2532,7 +2712,7 @@ export class GameEngine extends EventEmitter {
   ): AdminSnapshot {
     const allRows = this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
          FROM participant ORDER BY active DESC, joined_at ASC, id ASC`,
       )
       .all() as ParticipantRow[];
@@ -2739,20 +2919,37 @@ export class GameEngine extends EventEmitter {
       const row = finalistMap.get(id) ?? this.getParticipant(id);
       if (row) contenders.push(this.publicParticipant(row));
     }
+    const rosters: Record<string, PublicParticipant[]> = {};
+    for (const finalistId of tb.contenders) {
+      rosters[finalistId] = [];
+    }
+    for (const [voterId, teamId] of Object.entries(tb.teams)) {
+      const list = rosters[teamId];
+      if (!list) continue;
+      const row = this.getActiveParticipant(voterId) ?? this.getParticipant(voterId);
+      if (row) list.push(this.publicParticipant(row));
+    }
+    for (const list of Object.values(rosters)) {
+      list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    }
+
+    const revealResultToPublic =
+      tb.status === 'finished' && Boolean(tb.result?.tied);
     const publicTiebreak: PublicTiebreak = {
       attempt: tb.attempt,
       maxAttempts: MAX_TIEBREAK_ATTEMPTS,
       status: tb.status,
       contenders,
       teams: tb.contenders.map((finalistId) => ({ finalistId })),
+      rosters,
       myTeamId: meRow ? tb.teams[meRow.id] ?? null : null,
       ...(typeof tb.launchAt === 'number' ? { launchAt: tb.launchAt } : {}),
       ...(typeof tb.startAt === 'number' ? { startAt: tb.startAt } : {}),
       ...(typeof tb.endAt === 'number' ? { endAt: tb.endAt } : {}),
       ...(typeof tb.rouletteEndsAt === 'number' ? { rouletteEndsAt: tb.rouletteEndsAt } : {}),
-      ...(tb.result && tb.status !== 'countdown' ? { result: tb.result } : {}),
+      ...(revealResultToPublic && tb.result ? { result: tb.result } : {}),
     };
-    // Nunca se envía quién ganó ni cómo se resolvió antes de la fase de revelación.
+    // Nunca se envía quién ganó, puntajes finales ni cómo se resolvió antes de revelar.
     return publicTiebreak;
   }
 
@@ -2802,15 +2999,17 @@ export class GameEngine extends EventEmitter {
       const canVote = Boolean(
         meRow && state.phase === 'FINAL.VOTANDO' && this.isEligibleVoter(currentCategory, meRow),
       );
-      const hasVoted = Boolean(
-        meRow && this.getActiveVote(meRow.id, currentCategory.id, state.round),
-      );
+      const myVote = meRow
+        ? this.getActiveVote(meRow.id, currentCategory.id, state.round)
+        : undefined;
+      const hasVoted = Boolean(myVote);
       const current: PublicCurrent = {
         id: currentCategory.id,
         name: currentCategory.name,
         finalists: finalists.map((f) => this.publicParticipant(f)),
         canVote,
         hasVoted,
+        ...(myVote ? { myChoiceId: myVote.choiceId } : {}),
       };
       snapshot.current = current;
     }
@@ -2839,6 +3038,12 @@ export class GameEngine extends EventEmitter {
               .filter((c): c is RevealedCount => c !== null);
       const winners = winnersRows.map((w) => this.publicParticipant(w.participant));
       const tiebreak = data.tiebreak;
+      const tiebreakContenders = tiebreak
+        ? tiebreak.contenders
+            .map((id) => byId.get(id) ?? this.getParticipant(id))
+            .filter((row): row is ParticipantRow => Boolean(row))
+            .map((row) => this.publicParticipant(row))
+        : undefined;
       const revealed: PublicRevealed = {
         winners,
         method,
@@ -2849,6 +3054,14 @@ export class GameEngine extends EventEmitter {
                 attempts: tiebreak.attempt,
                 scores: tiebreak.result?.scores ?? [],
                 ...(tiebreak.resolvedBy ? { resolvedBy: tiebreak.resolvedBy } : {}),
+                myTeamId: meRow ? tiebreak.teams[meRow.id] ?? null : null,
+                contenders: tiebreakContenders,
+                teams: this.getRevealedTiebreakTeams(
+                  currentCategory.id,
+                  state.round,
+                  tiebreak.attempt,
+                  tiebreak,
+                ),
               },
             }
           : {}),

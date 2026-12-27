@@ -24,11 +24,13 @@ export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedLocally, setConfirmedLocally] = useState(false);
+  const [confirmedChoiceId, setConfirmedChoiceId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelected(null);
     setError(null);
     setConfirmedLocally(false);
+    setConfirmedChoiceId(null);
   }, [current?.id, round]);
 
   if (!current) {
@@ -67,17 +69,22 @@ export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScr
     );
   }
 
-  // Vote already registered
+  // Vote already registered — keep finalists visible and highlight the chosen one
   if (current.hasVoted || confirmedLocally) {
+    const myChoiceId = confirmedChoiceId ?? current.myChoiceId ?? null;
+    const myChoice = myChoiceId
+      ? current.finalists.find((f) => f.id === myChoiceId) ?? null
+      : null;
+
     return (
       <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="mx-auto w-full max-w-md py-4"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="mx-auto w-full max-w-lg space-y-4 pb-6"
       >
-        <GalaCard highlight className="py-10 px-6 text-center space-y-4">
-          <div className="mx-auto flex h-18 w-18 items-center justify-center rounded-full border border-emerald-soft/55 bg-emerald-soft/18 text-emerald-soft shadow-[0_0_32px_rgba(106,211,160,0.28)]">
-            <CheckIcon className="h-10 w-10" />
+        <GalaCard highlight className="py-5 px-5 text-center space-y-3">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-soft/55 bg-emerald-soft/18 text-emerald-soft shadow-[0_0_28px_rgba(106,211,160,0.28)]">
+            <CheckIcon className="h-8 w-8" />
           </div>
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-gold-bright">
             {current.name}
@@ -85,10 +92,76 @@ export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScr
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-gold-gradient">
             Voto registrado
           </h1>
-          <p className="mx-auto max-w-xs text-[15px] leading-relaxed text-sand">
-            Tu voto está sellado en secreto. Espera a que se revele el ganador.
+          <p className="mx-auto max-w-sm text-sm sm:text-[15px] leading-relaxed text-sand">
+            {myChoice ? (
+              <>
+                Elegiste a <strong className="text-gold-bright">{myChoice.name}</strong>. Estamos en
+                espera mientras los demás terminan de votar.
+              </>
+            ) : (
+              'Tu voto está sellado en secreto. Estamos en espera mientras los demás terminan de votar.'
+            )}
           </p>
         </GalaCard>
+
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="font-display text-sm font-bold uppercase tracking-[0.1em] text-gold-bright">
+              Participantes de esta categoría
+            </h2>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sand">
+              <ClockIcon className="h-3.5 w-3.5 text-gold-bright animate-pulse" />
+              En espera
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {current.finalists.map((finalist) => {
+              const isMyPick = myChoiceId === finalist.id;
+              return (
+                <div
+                  key={finalist.id}
+                  aria-current={isMyPick ? 'true' : undefined}
+                  className={`relative flex min-h-[88px] w-full items-center gap-3.5 rounded-3xl border p-3.5 transition-all ${
+                    isMyPick
+                      ? 'border-gold-bright bg-gradient-to-br from-gold/22 via-velvet/90 to-obsidian/90 shadow-[0_0_28px_-8px_rgba(232,195,106,0.55)] ring-1 ring-gold-bright/40'
+                      : 'surface-card border-white/10 opacity-60'
+                  }`}
+                >
+                  {isMyPick && (
+                    <span className="absolute -top-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-gold-bright px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-obsidian shadow-md">
+                      <CheckIcon className="h-3 w-3" />
+                      Tu voto
+                    </span>
+                  )}
+                  <Avatar
+                    src={finalist.photo || finalist.thumb}
+                    name={finalist.name}
+                    size="lg"
+                    shape="rounded"
+                    ring={isMyPick}
+                  />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p
+                      className={`font-display text-lg font-bold leading-snug break-words ${
+                        isMyPick ? 'text-gold-bright' : 'text-ivory/85'
+                      }`}
+                    >
+                      {finalist.name}
+                    </p>
+                    <span
+                      className={`inline-block text-xs font-semibold ${
+                        isMyPick ? 'text-emerald-soft' : 'text-sand/70'
+                      }`}
+                    >
+                      {isMyPick ? 'Elegiste a esta persona' : 'Voto cerrado'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </motion.div>
     );
   }
@@ -100,6 +173,7 @@ export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScr
     try {
       const ack = await onCastVote(current.id, round, selected.id);
       if (ack.ok) {
+        setConfirmedChoiceId(selected.id);
         setConfirmedLocally(true);
         setSelected(null);
       } else {

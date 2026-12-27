@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS participant (
   age INTEGER NOT NULL,
   photo TEXT NOT NULL,
   thumb TEXT NOT NULL,
+  victory_audio TEXT,
   joined_at INTEGER NOT NULL,
   active INTEGER NOT NULL DEFAULT 1,
   is_bot INTEGER NOT NULL DEFAULT 0
@@ -172,6 +173,14 @@ export function openDatabase(config: AppConfig, options: { fileMustExist?: boole
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   db.exec(SCHEMA);
+
+  // Migración segura para bases creadas antes de añadir nota de voz.
+  const participantCols = db.prepare('PRAGMA table_info(participant)').all() as Array<{
+    name: string;
+  }>;
+  if (!participantCols.some((col) => col.name === 'victory_audio')) {
+    db.exec('ALTER TABLE participant ADD COLUMN victory_audio TEXT');
+  }
 
   const categoryCount = (db.prepare('SELECT COUNT(*) AS n FROM category').get() as { n: number }).n;
   if (categoryCount === 0) {

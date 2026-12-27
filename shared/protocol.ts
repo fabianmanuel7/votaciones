@@ -15,6 +15,7 @@ export const CLIENT_EVENTS = {
   surveySubmit: 'survey:submit',
   voteCast: 'vote:cast',
   tiebreakTaps: 'tiebreak:taps',
+  tiebreakJoinTeam: 'tiebreak:join_team',
   adminCommand: 'admin:command',
   timePing: 'time:ping',
 } as const;
@@ -52,6 +53,10 @@ export interface ClientToServerEvents {
   'tiebreak:taps': (
     payload: { categoryId: string; round: number; attempt: number; seq: number; count: number },
     ack: (res: Ack<{ accepted: number; serverTime: number }>) => void,
+  ) => void;
+  'tiebreak:join_team': (
+    payload: { categoryId: string; round: number; attempt: number; finalistId: string },
+    ack: (res: Ack<{ version: number; teamId: string }>) => void,
   ) => void;
   'admin:command': (
     payload: AdminCommand,
