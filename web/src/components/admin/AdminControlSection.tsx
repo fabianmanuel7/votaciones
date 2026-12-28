@@ -540,7 +540,7 @@ export function AdminControlSection({
 
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full origin-left rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-bright transition-transform duration-300"
+              className="h-full origin-left rounded-full bg-gold-deep transition-transform duration-300"
               style={{
                 transform: `scaleX(${
                   admin.voting.eligibleCount > 0
@@ -598,7 +598,7 @@ export function AdminControlSection({
 
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full origin-left rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-bright transition-transform duration-300"
+              className="h-full origin-left rounded-full bg-gold-deep transition-transform duration-300"
               style={{
                 transform: `scaleX(${
                   admin.surveyStats.totalActive > 0

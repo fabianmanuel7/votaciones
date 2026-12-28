@@ -1,27 +1,37 @@
 @import "tailwindcss";
 
+/* Tema "Cartel de feria": fondo negro, tinta plana fluorescente y fotos como protagonistas.
+   Los nombres gold/wine/velvet se conservan para no tocar cada componente. */
 @theme {
-  --color-obsidian: #0b0810;
-  --color-obsidian-soft: #130e1b;
-  --color-velvet: #1b1326;
-  --color-wine: #5e172c;
-  --color-wine-bright: #8a2341;
-  --color-gold: #e8c36a;
-  --color-gold-bright: #f6dc9a;
-  --color-gold-deep: #b88b32;
-  --color-ivory: #f8f2e6;
-  --color-sand: #c9bb9f;
-  --color-emerald-soft: #6ad3a0;
-  --color-ruby-soft: #f07b8d;
+  --color-obsidian: #000000;
+  --color-obsidian-soft: #0d0d0d;
+  --color-velvet: #1a1a1a;
+  --color-wine: #8f0f4a;
+  --color-wine-bright: #c2185b;
+  --color-gold: #ffe600;
+  --color-gold-bright: #ffe600;
+  --color-gold-deep: #ffc400;
+  --color-ivory: #ffffff;
+  --color-sand: #d2d2d2;
+  --color-emerald-soft: #35e08a;
+  --color-ruby-soft: #ff6aa9;
+  --color-pink: #ff2e88;
+  --color-cyan: #00c2ff;
 
-  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
-  --font-sans: "Manrope", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --radius-md: 0.125rem;
+  --radius-lg: 0.1875rem;
+  --radius-xl: 0.25rem;
+  --radius-2xl: 0.25rem;
+  --radius-3xl: 0.375rem;
+
+  --font-display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 @layer base {
   :root {
     color-scheme: dark;
-    --bg-obsidian: #0b0810;
+    --bg-obsidian: #000000;
     --surface-card: rgba(24, 17, 34, 0.84);
     --surface-elevated: rgba(34, 24, 46, 0.92);
     --border-gold: rgba(232, 195, 106, 0.24);
@@ -30,7 +40,7 @@
 
   html {
     background-color: var(--bg-obsidian);
-    color: #f8f2e6;
+    color: #ffffff;
     font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;
     overflow-x: clip;
@@ -40,13 +50,7 @@
     margin: 0;
     min-height: 100dvh;
     background-color: var(--bg-obsidian);
-    background-image:
-      radial-gradient(ellipse 90% 55% at 50% -10%, rgba(232, 195, 106, 0.16), transparent 62%),
-      radial-gradient(ellipse 65% 50% at 88% 22%, rgba(110, 25, 48, 0.26), transparent 60%),
-      radial-gradient(ellipse 75% 55% at 10% 85%, rgba(78, 22, 46, 0.22), transparent 64%),
-      linear-gradient(180deg, #0d0914 0%, #0b0810 48%, #09060d 100%);
-    background-attachment: fixed;
-    color: #f8f2e6;
+    color: #ffffff;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -54,7 +58,7 @@
 
   /* Focus ring visible y de alto contraste para exterior */
   :focus-visible {
-    outline: 2px solid #f6dc9a;
+    outline: 3px solid #00c2ff;
     outline-offset: 2px;
   }
 
@@ -71,44 +75,12 @@
   }
 }
 
-/* Textura sutil tipo gala (CSS puro, sin red) */
-.gala-backdrop {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.gala-backdrop::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1.5px 1.5px at 14% 18%, rgba(246, 220, 154, 0.32), transparent),
-    radial-gradient(1.2px 1.2px at 78% 12%, rgba(246, 220, 154, 0.28), transparent),
-    radial-gradient(1.5px 1.5px at 88% 58%, rgba(232, 195, 106, 0.22), transparent),
-    radial-gradient(1.2px 1.2px at 22% 72%, rgba(246, 220, 154, 0.24), transparent),
-    radial-gradient(1px 1px at 52% 40%, rgba(255, 244, 214, 0.2), transparent),
-    radial-gradient(1px 1px at 66% 84%, rgba(232, 195, 106, 0.2), transparent);
-  opacity: 0.7;
-}
-
-.gala-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(232, 195, 106, 0.05) 0%,
-    transparent 18%,
-    transparent 82%,
-    rgba(0, 0, 0, 0.45) 100%
-  );
-}
-
 .font-display {
   font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  font-synthesis: none;
 }
 
 .tabular-nums {
@@ -116,55 +88,48 @@
 }
 
 .text-gold-gradient {
-  background: linear-gradient(135deg, #fff1c5 0%, #e8c36a 48%, #c99a3a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #ffffff;
 }
 
 .surface-card {
-  background: linear-gradient(165deg, rgba(28, 20, 39, 0.9) 0%, rgba(18, 12, 26, 0.92) 100%);
-  border: 1px solid rgba(232, 195, 106, 0.24);
-  box-shadow:
-    0 18px 48px -24px rgba(0, 0, 0, 0.78),
-    inset 0 1px 0 rgba(246, 220, 154, 0.12);
+  background: #111111;
+  border: 2px solid #2b2b2b;
 }
 
 .surface-gold-highlight {
-  background: linear-gradient(160deg, rgba(64, 42, 24, 0.65) 0%, rgba(28, 18, 34, 0.92) 60%);
-  border: 1px solid rgba(246, 220, 154, 0.48);
-  box-shadow:
-    0 20px 52px -22px rgba(232, 195, 106, 0.28),
-    inset 0 1px 0 rgba(246, 220, 154, 0.26);
+  background: #000000;
+}
+
+.btn-gold,
+.btn-pink {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-synthesis: none;
+  text-transform: uppercase;
+  font-size: 1.25rem;
+  line-height: 1.2;
 }
 
 .btn-gold {
-  background: linear-gradient(135deg, #f6dc9a 0%, #e8c36a 52%, #c99736 100%);
-  color: #160e12;
-  border: 1px solid rgba(255, 240, 196, 0.65);
-  box-shadow:
-    0 10px 26px -10px rgba(232, 195, 106, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: #ffffff;
+  color: #000000;
 }
 
-.btn-gold:hover:not(:disabled) {
-  filter: brightness(1.06);
+.btn-pink {
+  background: #ff2e88;
+  color: #ffffff;
 }
 
-.btn-gold:active:not(:disabled) {
+.btn-gold:active:not(:disabled),
+.btn-pink:active:not(:disabled) {
   transform: scale(0.985);
 }
 
 .btn-tap-arena {
-  background:
-    radial-gradient(circle at 50% 35%, rgba(255, 244, 206, 0.42), transparent 55%),
-    linear-gradient(155deg, #f6dc9a 0%, #e8c36a 45%, #b98524 100%);
-  color: #170d11;
-  border: 3px solid rgba(255, 245, 214, 0.85);
-  box-shadow:
-    0 24px 60px -16px rgba(232, 195, 106, 0.6),
-    inset 0 3px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -8px 20px rgba(102, 62, 12, 0.35);
+  background: #ffe600;
+  color: #000000;
+  border: 6px solid #ffffff;
+  box-shadow: 0 10px 0 #ff2e88;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -176,8 +141,13 @@
 }
 
 .gala-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(232, 195, 106, 0.42), transparent);
+  height: 3px;
+  background: #ff2e88;
+}
+
+/* Rayos de la revelación */
+.burst {
+  background: repeating-conic-gradient(from 0deg at 50% 50%, #00c2ff 0deg 7.5deg, #ff2e88 7.5deg 15deg);
 }
 
 @keyframes tap-fall {
@@ -253,7 +223,7 @@
   width: 96px;
   height: 96px;
   border-radius: 9999px;
-  border: 3px solid rgba(255, 244, 206, 0.9);
+  border: 3px solid rgba(255, 255, 255, 0.9);
   will-change: transform, opacity;
   animation: tap-ripple 480ms ease-out forwards;
 }

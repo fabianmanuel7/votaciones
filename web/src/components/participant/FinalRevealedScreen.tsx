@@ -4,8 +4,8 @@ import { motion } from 'motion/react';
 import { WINNER_METHOD_LABELS } from '../../../../shared/constants';
 import type { PublicCurrent, PublicParticipant, PublicRevealed } from '../../../../shared/types';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Avatar, GalaCard } from '../ui/GalaUI';
-import { BoltIcon, CrownIcon, SparklesIcon, StopIcon, TrophyIcon, VolumeIcon } from '../ui/Icons';
+import { Avatar, CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
+import { CrownIcon, StopIcon, TrophyIcon, VolumeIcon } from '../ui/Icons';
 
 function VictoryChantPlayer({
   winner,
@@ -86,9 +86,7 @@ function VictoryChantPlayer({
         type="button"
         onClick={togglePlay}
         className={`inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full border px-5 py-2.5 text-sm font-bold transition-transform active:scale-[0.97] ${
-          playing
-            ? 'border-gold-bright bg-gold/25 text-gold-bright shadow-[0_0_24px_rgba(232,195,106,0.38)]'
-            : 'btn-gold'
+          playing ? 'border-black bg-black text-gold' : 'border-black bg-white text-black'
         }`}
       >
         {playing ? (
@@ -109,7 +107,7 @@ function VictoryChantPlayer({
         )}
       </button>
       {blocked && !playing && (
-        <span className="text-[11px] text-sand/85">
+        <span className="text-xs font-bold text-black">
           Toca el botón para reproducir el audio
         </span>
       )}
@@ -161,8 +159,8 @@ export function FinalRevealedScreen({
     firedForKeyRef.current = revealKey;
 
     const palette = iWonTiebreak
-      ? ['#7ae4b3', '#6ad3a0', '#f6dc9a', '#e8c36a', '#fff4d6']
-      : ['#f6dc9a', '#e8c36a', '#fff4d6', '#b88b32', '#c83e63'];
+      ? ['#35e08a', '#ffe600', '#ffffff']
+      : ['#ffe600', '#00c2ff', '#ff2e88', '#ffffff'];
     let burstTimer: number | undefined;
 
     try {
@@ -230,7 +228,7 @@ export function FinalRevealedScreen({
 
   if (!revealed) {
     return (
-      <div className="mx-auto w-full max-w-md">
+      <div className="mx-auto w-full max-w-md p-3.5 safe-top">
         <GalaCard highlight className="py-10 text-center">
           <p className="text-sand">Preparando la revelación…</p>
         </GalaCard>
@@ -243,38 +241,30 @@ export function FinalRevealedScreen({
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="mx-auto w-full max-w-md py-10"
+        className="burst flex flex-1 flex-col items-center justify-center px-4"
       >
-        <GalaCard highlight className="py-14 px-6 text-center space-y-5">
+        <div className="w-full max-w-md bg-black px-5 py-10 text-center space-y-5 shadow-[12px_12px_0_#ffe600]">
           <motion.div
-            animate={{ scale: [0.95, 1.08, 0.95], opacity: [0.75, 1, 0.75] }}
+            animate={{ scale: [0.95, 1.12, 0.95] }}
             transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }}
-            className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-gold-bright/60 bg-gold/20 text-gold-bright shadow-[0_0_50px_rgba(232,195,106,0.45)]"
+            className="mx-auto flex h-20 w-20 items-center justify-center text-gold"
           >
             {tb ? (
-              <span className="font-display text-5xl font-black text-gold-gradient">?</span>
+              <span className="font-display text-7xl">?</span>
             ) : (
-              <TrophyIcon className="h-10 w-10" />
+              <TrophyIcon className="h-16 w-16" />
             )}
           </motion.div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold-bright">
-            {current?.name ?? 'Resultado final'}
-          </p>
-          <h1 className="font-display text-3xl font-bold text-gold-gradient">
+          <p className="text-base font-bold text-sand">{current?.name ?? 'Resultado final'}</p>
+          <h1 className="font-display text-5xl leading-[1.05]">
             {tb ? 'Abriendo resultados…' : 'Y el ganador es…'}
           </h1>
-        </GalaCard>
+        </div>
       </motion.div>
     );
   }
 
   const firstWinnerWithAudio = revealed.winners.find((w) => Boolean(w.victoryAudio))?.id;
-
-  const bannerBadgeClass = iWonTiebreak
-    ? 'border-emerald-soft/60 bg-emerald-soft/20 text-emerald-soft'
-    : rivalWonTiebreak
-      ? 'border-ruby-soft/60 bg-wine/70 text-ruby-soft'
-      : 'border-gold-bright/50 bg-gold/18 text-gold-bright';
 
   const bannerLabel = isMultiple
     ? 'Ganadores compartidos'
@@ -284,83 +274,102 @@ export function FinalRevealedScreen({
         ? 'Ganó el equipo rival'
         : 'Ganador oficial';
 
-  const heroBorderClass = iWonTiebreak
-    ? 'border-emerald-soft/60 bg-gradient-to-br from-emerald-soft/15 via-velvet/92 to-obsidian/95 shadow-[0_20px_60px_-20px_rgba(106,211,160,0.42)]'
-    : rivalWonTiebreak
-      ? 'border-ruby-soft/50 bg-gradient-to-br from-wine/50 via-velvet/92 to-obsidian/95 shadow-[0_20px_60px_-20px_rgba(240,123,141,0.35)]'
-      : 'surface-gold-highlight';
+  const bannerTone = iWonTiebreak ? 'green' : rivalWonTiebreak ? 'pink' : 'cyan';
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-5 pb-6">
+    <div className="mx-auto w-full max-w-lg flex-1 pb-4 safe-bottom">
+      <CartelHeader
+        title={current?.name ?? 'Categoría premiada'}
+        tone={bannerTone}
+        left={bannerLabel}
+        right={<span className="text-xs">{WINNER_METHOD_LABELS[revealed.method]}</span>}
+      />
+
       <motion.div
-        initial={{ opacity: 0, scale: 0.9, y: 18 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
         transition={{ type: 'spring', stiffness: 260, damping: 20 }}
       >
-        <div
-          className={`relative overflow-hidden rounded-3xl border py-7 px-5 text-center space-y-5 ${heroBorderClass}`}
-        >
-          <div className="space-y-1.5">
+        <div className="burst flex items-center justify-center gap-5 overflow-hidden px-4 py-7">
+          {revealed.winners.map((winner, idx) => (
             <div
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-black uppercase tracking-[0.14em] ${bannerBadgeClass}`}
+              key={winner.id}
+              className={`bg-white p-[9px] shadow-[12px_12px_0_#000] ${
+                isMultiple ? 'w-[42%]' : 'w-[70%] max-w-[300px]'
+              } ${idx % 2 ? 'rotate-2' : '-rotate-2'}`}
             >
-              {iWonTiebreak ? (
-                <CrownIcon className="h-3.5 w-3.5" />
-              ) : rivalWonTiebreak ? (
-                <BoltIcon className="h-3.5 w-3.5" />
-              ) : (
-                <CrownIcon className="h-3.5 w-3.5" />
-              )}
-              {bannerLabel}
+              <span className="relative block aspect-square">
+                <PhotoFill src={winner.photo || winner.thumb} name={winner.name} />
+              </span>
             </div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-ivory/95">
-              {current?.name ?? 'Categoría premiada'}
-            </h1>
-          </div>
+          ))}
+        </div>
 
-          <div
-            className={`flex flex-wrap items-center justify-center gap-5 ${
-              isMultiple ? 'pt-1' : ''
-            }`}
-          >
-            {revealed.winners.map((winner) => (
-              <div key={winner.id} className="flex flex-col items-center gap-3">
-                <div className="relative">
-                  <Avatar
-                    src={winner.photo || winner.thumb}
-                    name={winner.name}
-                    size="xl"
-                    ring
-                  />
-                  <span className="absolute -top-2 -right-2 flex h-9 w-9 items-center justify-center rounded-full border border-gold-bright bg-obsidian text-gold-bright shadow-lg">
-                    <SparklesIcon className="h-5 w-5" />
-                  </span>
-                </div>
-                <p className="font-display text-2xl sm:text-3xl font-black text-gold-gradient leading-tight">
-                  {winner.name}
-                </p>
-                <VictoryChantPlayer
-                  winner={winner}
-                  autoPlay={winner.id === firstWinnerWithAudio}
-                />
-              </div>
-            ))}
-          </div>
-
-          <div className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-obsidian/70 px-3.5 py-1.5 text-xs font-semibold text-sand">
-            <TrophyIcon className="h-3.5 w-3.5 text-gold-bright" />
-            <span>{WINNER_METHOD_LABELS[revealed.method]}</span>
-          </div>
+        <div className="space-y-3 bg-gold px-3 py-3 text-center text-black">
+          {revealed.winners.map((winner) => (
+            <div key={winner.id} className="space-y-1">
+              <p
+                className={`font-display leading-[1.05] break-words ${
+                  isMultiple ? 'text-4xl' : 'text-[clamp(44px,16vw,72px)]'
+                }`}
+              >
+                {winner.name}
+              </p>
+              <VictoryChantPlayer
+                winner={winner}
+                autoPlay={winner.id === firstWinnerWithAudio}
+              />
+            </div>
+          ))}
         </div>
       </motion.div>
 
+      {/* Conteo de votos */}
+      {sortedCounts.length > 0 && (
+        <div className="space-y-2 bg-white px-3 py-3 text-black">
+          <h2 className="font-display text-2xl">Conteo de votos</h2>
+          <ul className="space-y-2">
+            {sortedCounts.map((item, idx) => {
+              const isWinner = winnerIds.has(item.participant.id);
+              const ratio = item.votes / maxVotes;
+              return (
+                <li key={item.participant.id} className="flex h-[38px] items-center gap-2">
+                  <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-black">
+                    <PhotoFill
+                      src={item.participant.thumb || item.participant.photo}
+                      name={item.participant.name}
+                      className="inset-0 h-full w-full !text-xs"
+                    />
+                  </span>
+                  <span className="relative h-[30px] min-w-0 flex-1 overflow-hidden rounded-lg bg-[#efefef]">
+                    <motion.span
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: ratio }}
+                      transition={{
+                        duration: 0.55,
+                        delay: Math.min(idx * 0.08, 0.45),
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className={`absolute inset-0 origin-left ${isWinner ? 'bg-gold' : 'bg-[#8fe0ff]'}`}
+                    />
+                    <span className="relative block truncate px-2.5 text-[13px] font-extrabold leading-[30px]">
+                      {item.participant.name}
+                    </span>
+                  </span>
+                  <span className="font-display w-8 shrink-0 text-right text-2xl tabular-nums">
+                    {item.votes}
+                    <span className="sr-only"> {item.votes === 1 ? 'voto' : 'votos'}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
       {/* Animated tiebreak showdown with per-player tap breakdown */}
       {tb && tbContenders.length > 0 && (
-        <div
-          className={`grid gap-3 ${
-            tbContenders.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'
-          }`}
-        >
+        <div className="grid grid-cols-1 gap-3 px-3 pt-4 sm:grid-cols-2">
           {tbContenders.map((contender, idx) => {
             const scoreRow = tb.scores.find((s) => s.finalistId === contender.id);
             const teamData = tb.teams?.find((t) => t.finalistId === contender.id);
@@ -369,10 +378,10 @@ export function FinalRevealedScreen({
 
             const cardClass = isWinningTeam
               ? isMyTeam
-                ? 'border-emerald-soft/70 bg-gradient-to-b from-emerald-soft/18 via-velvet/92 to-obsidian/95 shadow-[0_14px_38px_-14px_rgba(106,211,160,0.45)]'
-                : 'border-gold-bright/70 bg-gradient-to-b from-gold/20 via-velvet/92 to-obsidian/95 shadow-[0_14px_38px_-14px_rgba(232,195,106,0.45)]'
+                ? 'border-emerald-soft/70 bg-emerald-soft/18'
+                : 'border-gold-bright/70 bg-gold/20'
               : isMyTeam
-                ? 'border-ruby-soft/45 bg-gradient-to-b from-wine/35 via-obsidian/90 to-obsidian/95 opacity-85'
+                ? 'border-ruby-soft/45 bg-wine/35 opacity-85'
                 : 'surface-card border-white/12 opacity-75';
 
             return (
@@ -456,8 +465,8 @@ export function FinalRevealedScreen({
                           className={`h-full origin-left rounded-full ${
                             isWinningTeam
                               ? isMyTeam
-                                ? 'bg-gradient-to-r from-emerald-soft/75 to-emerald-soft'
-                                : 'bg-gradient-to-r from-gold-deep via-gold to-gold-bright'
+                                ? 'bg-emerald-soft/75'
+                                : 'bg-gold-deep'
                               : 'bg-white/30'
                           }`}
                         />
@@ -514,61 +523,6 @@ export function FinalRevealedScreen({
             );
           })}
         </div>
-      )}
-
-      {/* Conteo de votos */}
-      {sortedCounts.length > 0 && (
-        <GalaCard className="space-y-3.5">
-          <h2 className="font-display text-base font-bold text-gold-bright">
-            Conteo de votos
-          </h2>
-          <div className="space-y-3">
-            {sortedCounts.map((item, idx) => {
-              const isWinner = winnerIds.has(item.participant.id);
-              const ratio = Math.max(0.03, item.votes / maxVotes);
-              return (
-                <div key={item.participant.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar
-                        src={item.participant.thumb || item.participant.photo}
-                        name={item.participant.name}
-                        size="xs"
-                        ring={isWinner}
-                      />
-                      <span
-                        className={`truncate text-sm font-semibold ${
-                          isWinner ? 'text-gold-bright' : 'text-ivory'
-                        }`}
-                      >
-                        {item.participant.name}
-                      </span>
-                    </div>
-                    <span className="shrink-0 text-sm font-bold text-gold-bright tabular-nums">
-                      {item.votes} {item.votes === 1 ? 'voto' : 'votos'}
-                    </span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-                    <motion.div
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: item.votes === 0 ? 0 : ratio }}
-                      transition={{
-                        duration: 0.55,
-                        delay: Math.min(idx * 0.08, 0.45),
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      className={`h-full origin-left rounded-full ${
-                        isWinner
-                          ? 'bg-gradient-to-r from-gold-deep via-gold to-gold-bright'
-                          : 'bg-white/30'
-                      }`}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </GalaCard>
       )}
     </div>
   );

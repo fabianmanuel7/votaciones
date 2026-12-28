@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PHASE_LABELS, type Phase } from '../../../../shared/constants';
-import { CloseIcon, TrophyIcon, WifiOffIcon } from './Icons';
+import { CloseIcon, WifiOffIcon } from './Icons';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
@@ -92,20 +92,13 @@ export function GalaCard({
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="inline-flex items-center gap-2.5 min-w-0">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold/45 bg-gradient-to-br from-gold/25 via-velvet to-wine/50 text-gold-bright shadow-[0_0_20px_rgba(232,195,106,0.22)]">
-        <TrophyIcon className="h-5 w-5" />
-      </div>
-      <div className="min-w-0">
-        <span
-          className={`font-display block truncate font-bold tracking-[0.06em] text-gold-gradient ${
-            compact ? 'text-sm' : 'text-base sm:text-lg'
-          }`}
-        >
-          Premiación en la Finca
-        </span>
-      </div>
-    </div>
+    <span
+      className={`font-display block min-w-0 truncate text-white ${
+        compact ? 'text-lg' : 'text-2xl'
+      }`}
+    >
+      Premiación en la Finca
+    </span>
   );
 }
 
@@ -177,9 +170,86 @@ export function Avatar({
   return (
     <div
       aria-label={name}
-      className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-wine/80 to-velvet font-display font-bold text-gold-bright ${sizeClass[size]} ${radiusClass} ${ringClass} ${className}`}
+      className={`flex shrink-0 items-center justify-center bg-wine/80 font-display font-bold text-gold-bright ${sizeClass[size]} ${radiusClass} ${ringClass} ${className}`}
     >
       {getInitials(name)}
+    </div>
+  );
+}
+
+/** Foto que llena su contenedor (el padre debe ser `relative`). */
+export function PhotoFill({
+  src,
+  name,
+  className = 'inset-0 h-full w-full',
+}: {
+  src?: string | null;
+  name: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt=""
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={`absolute bg-velvet object-cover ${className}`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`font-display absolute flex items-center justify-center bg-wine text-4xl text-white ${className}`}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
+
+/** Encabezado de las pantallas a pantalla completa: título grande y franja de color. */
+export function CartelHeader({
+  title,
+  kicker,
+  left,
+  right,
+  tone = 'pink',
+}: {
+  title: ReactNode;
+  kicker?: ReactNode;
+  left: ReactNode;
+  right?: ReactNode;
+  tone?: 'pink' | 'cyan' | 'yellow' | 'green';
+}) {
+  const toneClass = {
+    pink: 'bg-pink text-white',
+    cyan: 'bg-cyan text-black',
+    yellow: 'bg-gold text-black',
+    green: 'bg-emerald-soft text-black',
+  }[tone];
+
+  return (
+    <div className="shrink-0 safe-top">
+      <div className="px-3 pb-2">
+        {kicker && <p className="truncate text-sm font-bold text-sand">{kicker}</p>}
+        <h1 className="font-display text-[clamp(30px,10vw,44px)] leading-[1.05] break-words">
+          {title}
+        </h1>
+      </div>
+      <div
+        className={`flex min-h-[40px] items-center justify-between gap-3 px-3 text-sm font-extrabold ${toneClass}`}
+      >
+        <span className="min-w-0 truncate">{left}</span>
+        {right && <span className="flex shrink-0 items-center gap-1">{right}</span>}
+      </div>
     </div>
   );
 }
@@ -197,7 +267,7 @@ export function ConnectionBanner({ visible }: { visible: boolean }) {
           transition={{ duration: 0.2 }}
           className="no-print pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 safe-top"
         >
-          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-gold-bright/65 bg-wine/95 px-4 py-2 text-sm font-bold text-ivory shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
+          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-gold-bright/65 bg-wine/95 px-4 py-2 text-sm font-bold text-ivory backdrop-blur-md">
             <WifiOffIcon className="h-4 w-4 shrink-0 text-gold-bright animate-pulse" />
             <span>Reconectando…</span>
           </div>

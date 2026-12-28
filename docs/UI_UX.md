@@ -4,14 +4,16 @@ Resumen del sistema visual, flujos y decisiones de interfaz implementados en `we
 
 ## Estética y sistema de diseño
 
-- **Tema gala oscura y dorada** sin recursos remotos:
-  - Fondo obsidiana `#0b0810` con gradientes radiales vino y brillos dorados sutiles en CSS puro (`.gala-backdrop`).
-  - Acentos dorados `#e8c36a` / `#f6dc9a`, superficies translúcidas tipo terciopelo, texto blanco cálido `#f8f2e6` y arena `#c9bb9f` para alto contraste en exteriores.
-  - Tipografía local con `@fontsource/cinzel` para títulos y `@fontsource/manrope` para cuerpo, importadas en `web/src/main.tsx`.
+- **Tema "Cartel de feria"**, sin recursos remotos:
+  - Fondo negro, texto blanco y tres tintas planas: amarillo `#ffe600`, cian `#00c2ff` y rosa `#ff2e88`. Sin degradados ni brillos.
+  - Tipografía local con `@fontsource/anton` para títulos, nombres y botones principales, y `@fontsource/archivo` para el texto.
+  - Las fotos son las protagonistas: encuesta en cuadrícula de 4 columnas, boleta en filas con foto a sangre y revelación con foto enmarcada sobre rayos.
+  - Los puestos 1º, 2º y 3º de la encuesta se distinguen por color (amarillo, cian, rosa) y número.
+  - Los nombres `gold`, `wine` y `velvet` de `index.css` se conservan como tokens aunque los colores cambiaron.
 - **Móvil primero (360 px)**:
   - Sin scroll horizontal (`overflow-x: clip`), `viewport-fit=cover` y padding de áreas seguras (`safe-top` / `safe-bottom`).
   - Botones y controles interactivos de mínimo `48 px` de alto.
-  - Anillo de foco visible de alto contraste (`#f6dc9a`).
+  - Anillo de foco visible de alto contraste (`#00c2ff`).
 - **Animaciones y accesibilidad**:
   - Solo `transform` y `opacity` con `motion`, envuelto en `<MotionConfig reducedMotion="user">`.
   - `@media (prefers-reduced-motion: reduce)` en CSS y respeto en `canvas-confetti` y `FinalRevealedScreen`.
@@ -40,11 +42,11 @@ Resumen del sistema visual, flujos y decisiones de interfaz implementados en `we
 1. **Bienvenida / Registro**: un dato por paso (nombre → edad → foto con vista previa circular y opción de repetir). Manejo de `409 NAME_TAKEN`, `400` y `429`.
 2. **Recuperación**: lista buscable de participantes activos ("Ya estaba jugando"), persiste `vot_recovery_name` para reenviar al reconectar.
 3. **Lobby**: contador y grid de avatares con entrada elástica.
-4. **Encuesta**: categorías una a una con barra de progreso, buscador, badge "Nuevo", tres puestos de podio (`5 / 3 / 1` pts), borrador local en `localStorage`, edición de categorías ya enviadas y pantalla de espera grupal.
+4. **Encuesta**: categorías una a una con contador, buscador desplegable, badges "Nuevo" y "Tú", tres puestos de podio (`5 / 3 / 1` pts), borrador local en `localStorage`, edición de categorías ya enviadas y pantalla de espera grupal.
 5. **Revisión y votación cerrada**: pantallas de suspenso.
-6. **Presentación y votación final**: entrada escalonada de finalistas en orden del servidor, boleta con modal de confirmación irreversible, "Voto registrado" y "Esta vez te toca esperar" sin mencionar edades ni grupos.
+6. **Presentación y votación final**: entrada escalonada de finalistas en orden del servidor, boleta en dos pasos (tocar a la persona y luego "Votar por …", irreversible), "Voto registrado" y "Esta vez te toca esperar" sin mencionar edades ni grupos.
 7. **Desempate**: botón gigante con `pointerdown` (`isPrimary` únicamente), envío por lotes cada `200 ms` con `seq` incremental por intento y barras en vivo para espectadores; ruleta local sincronizada con `rouletteEndsAt`; estado `resolved` en suspenso sin revelar ganador.
-8. **Revelación y galería final**: suspenso breve, ganador(es) ampliados, método, barras de votos, resumen de desempate, confeti y galería final.
+8. **Revelación y galería final**: suspenso breve, ganador(es) ampliados, método, barras de votos, toques por jugador, confeti y galería final.
 
 ### Administración (`/admin`)
 - Login con PIN (`POST /api/admin/login`), manejo de 401/429 y cierre de sesión.

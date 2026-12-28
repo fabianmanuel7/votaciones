@@ -12,7 +12,7 @@ Registro de las decisiones tomadas donde [`docs/PLAN.md`](docs/PLAN.md) dejaba m
 | Ritmo de la encuesta | Todos empiezan juntos y avanzan a su ritmo. Pueden editar una categoría ya enviada mientras la encuesta siga abierta. El borrador de cada categoría queda en el celular por si recarga o pierde la conexión. |
 | Quién llega tarde | Se puede registrar en cualquier fase. En la encuesta abierta aparece marcado como **“nuevo”** (se unió después de `surveyStartedAt`). Quien llega con la encuesta cerrada queda con 0 puntos, no es nominable y no se le incluye en el cálculo de finalistas, pero **sí puede votar** en la final si su grupo aplica. |
 | Finalistas por defecto | 6 por categoría, configurable entre **1 y 8** por categoría. El máximo absoluto de la regla de desempate también es 8. |
-| Voto final | Un voto por persona, se confirma en un modal y **no se puede cambiar**. Se puede votar por sí mismo. Si el envío se reintenta por red, el servidor responde con éxito sin duplicar (`already: true`). |
+| Voto final | Un voto por persona, se confirma en dos pasos (tocar a la persona y luego el botón "Votar por …") y **no se puede cambiar**. Se puede votar por sí mismo. Si el envío se reintenta por red, el servidor responde con éxito sin duplicar (`already: true`). |
 | Categorías | 14 semilla en `server/seed/categories.json` (8 de “Todos”, 3 de “Jóvenes”, 3 de “Mayores”). Editables solo en `LOBBY`; borrar una categoría también solo en `LOBBY`. |
 | Idiomas y formato | Todo en español; fechas y horas se muestran con reloj local del celular, sincronizado con el servidor. |
 
@@ -63,7 +63,7 @@ Registro de las decisiones tomadas donde [`docs/PLAN.md`](docs/PLAN.md) dejaba m
 - **`instalar.bat`** hace `npm install`, `npm run build` y pide el PIN dos veces; requiere internet. **`iniciar.bat`** y **`iniciar-pruebas.bat`** no requieren internet: abren el servidor en una ventana nueva con `tsx server/index.ts [--test]` y otro proceso espera a `/api/health`, imprime las URLs y abre `/admin` en el navegador predeterminado.
 - **Puertos:** evento real `3000` (`data/config.json`), modo prueba `3100` (`data/pruebas/config.json`). `PORT` tiene prioridad. `iniciar-pruebas.bat` usa una base y configuración propias para no mezclar el ensayo con el evento.
 - **Red:** el servidor escucha en `0.0.0.0`. La IP que va en el QR se elige en el panel entre las interfaces IPv4 no internas detectadas en el servidor; el QR se genera en el navegador con la librería `qrcode`, igual que el QR de WiFi (`WIFI:T:...`), que nunca se envía al servidor.
-- **Fuentes:** `@fontsource/cinzel` y `@fontsource/manrope` empaquetadas por Vite; sin peticiones externas.
+- **Fuentes:** `@fontsource/anton` y `@fontsource/archivo` empaquetadas por Vite; sin peticiones externas.
 - **Sin APIs de contexto seguro:** no se usan `getUserMedia`, `crypto.randomUUID`, Wake Lock, service workers ni portapapeles, porque la app corre en `http://IP` y no en HTTPS.
 - **Arranque y apagado:** `SIGINT`/`SIGTERM` cierran ordenadamente; el estado se guarda antes de confirmar cada acción, así que un reinicio en cualquier fase retoma el juego.
 

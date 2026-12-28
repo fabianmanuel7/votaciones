@@ -21,7 +21,6 @@ import {
   SparklesIcon,
   StopIcon,
   TrashIcon,
-  TrophyIcon,
   UserPlusIcon,
 } from '../ui/Icons';
 
@@ -458,27 +457,20 @@ export function RegistrationFlow({
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-5"
         >
-          <GalaCard highlight className="relative overflow-hidden text-center py-8 px-5">
-            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-gold/50 bg-gradient-to-br from-gold/25 via-velvet to-wine/60 text-gold-bright shadow-[0_0_40px_rgba(232,195,106,0.28)]">
-              <TrophyIcon className="h-10 w-10" />
+          <div className="text-center">
+            <div className="burst -mx-3.5 -mt-6 flex items-center justify-center px-6 py-10 sm:mx-0">
+              <h1 className="font-display w-full -rotate-2 bg-gold px-4 py-4 text-[clamp(44px,15vw,64px)] leading-[1.02] text-black shadow-[12px_12px_0_#000]">
+                Premiación en la Finca
+              </h1>
             </div>
 
-            <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-gold/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-gold-bright">
-              <SparklesIcon className="h-3.5 w-3.5" />
-              Gala en vivo
-            </p>
-
-            <h1 className="font-display text-3xl sm:text-[34px] font-bold leading-tight text-gold-gradient">
-              Premiación en la Finca
-            </h1>
-
-            <p className="mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-sand">
+            <p className="mx-auto mt-5 max-w-xs text-[15px] leading-relaxed text-sand">
               {isLateJoin
                 ? 'La premiación ya comenzó. Regístrate en un minuto para entrar a jugar.'
                 : 'Regístrate con tu foto para nominar en la encuesta y votar por los ganadores de la noche.'}
             </p>
 
-            <div className="gala-divider my-6" />
+            <div className="h-6" />
 
             <div className="space-y-3">
               <GoldButton size="lg" fullWidth onClick={handleStartRegister}>
@@ -491,7 +483,7 @@ export function RegistrationFlow({
                 Ya estaba jugando
               </SecondaryButton>
             </div>
-          </GalaCard>
+          </div>
 
           {participants.length > 0 && (
             <div className="text-center text-sm text-sand/85">
@@ -647,7 +639,7 @@ export function RegistrationFlow({
                 />
 
                 <div className="flex flex-col items-center gap-4">
-                  <div className="relative flex h-48 w-48 items-center justify-center overflow-hidden rounded-full border-2 border-gold/55 bg-velvet shadow-[0_16px_44px_-16px_rgba(232,195,106,0.45)]">
+                  <div className="relative flex h-48 w-48 items-center justify-center overflow-hidden rounded-full border-2 border-gold/55 bg-velvet">
                     {photo ? (
                       <img
                         src={photo.previewUrl}

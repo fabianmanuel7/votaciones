@@ -381,7 +381,7 @@ export function TiebreakScreen({
             <div
               className={`relative flex flex-col items-center gap-2.5 rounded-3xl border p-3.5 text-center transition-transform ${
                 isRouletteHighlighted
-                  ? 'scale-[1.04] border-gold-bright bg-gold/25 shadow-[0_0_32px_rgba(232,195,106,0.55)]'
+                  ? 'scale-[1.04] border-gold-bright bg-gold/25'
                   : isMyTeam
                     ? 'border-gold-bright bg-gold/14'
                     : 'surface-card border-gold/25'
@@ -406,7 +406,7 @@ export function TiebreakScreen({
 
               {mode === 'sealed' && (
                 <div className="w-full space-y-1.5 pt-1">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/45 bg-gradient-to-br from-gold/20 via-velvet to-wine/40 shadow-[0_0_24px_-6px_rgba(232,195,106,0.45)]">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/45 bg-gold/20">
                     <span className="mystery-q font-display text-3xl font-black leading-none text-gold-gradient">
                       ?
                     </span>
@@ -432,7 +432,7 @@ export function TiebreakScreen({
                         delay: idx * 0.35,
                         ease: 'easeInOut',
                       }}
-                      className="h-full origin-left rounded-full bg-gradient-to-r from-gold-deep via-gold to-gold-bright"
+                      className="h-full origin-left rounded-full bg-gold-deep"
                     />
                   </div>
                   <p className="text-[11px] font-semibold text-gold-bright">
@@ -564,7 +564,7 @@ export function TiebreakScreen({
         {/* Live timer bar */}
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/12">
           <div
-            className="h-full origin-left rounded-full bg-gradient-to-r from-ruby-soft via-gold to-gold-bright transition-transform duration-75"
+            className="h-full origin-left rounded-full bg-ruby-soft transition-transform duration-75"
             style={{
               transform: `scaleX(${Math.max(0, Math.min(1, tapWindowRemainingMs / TAP_WINDOW_MS))})`,
             }}

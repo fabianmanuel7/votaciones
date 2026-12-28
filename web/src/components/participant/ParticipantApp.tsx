@@ -113,15 +113,20 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
     }
   };
 
+  // Las pantallas del juego ocupan todo el ancho y traen su propio título.
+  // El desempate conserva la cabecera porque su diseño depende de ella.
+  const locked = Boolean(me) && (phase === 'ENCUESTA' || phase === 'FINAL.VOTANDO');
+  const bleed = Boolean(me) && phase !== 'FINAL.DESEMPATE';
+
   return (
-    <div className="relative z-10 flex min-h-dvh flex-col">
-      {me && (
-        <header className="sticky top-0 z-20 border-b border-gold/18 bg-obsidian/84 px-3 pb-2.5 backdrop-blur-md safe-top">
+    <div className={`relative z-10 flex flex-col ${locked ? 'h-dvh' : 'min-h-dvh'}`}>
+      {me && !bleed && (
+        <header className="sticky top-0 z-20 border-b-[3px] border-pink bg-obsidian px-3 pb-2.5 backdrop-blur-md safe-top">
           <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2.5">
             <BrandMark compact />
 
             <div className="flex items-center gap-2 shrink-0">
-              <PhaseBadge phase={phase} className="hidden sm:inline-flex" />
+              <PhaseBadge phase={phase} className="max-sm:!hidden" />
               <div className="flex items-center gap-2 rounded-full border border-gold/28 bg-velvet/80 pl-1 pr-2.5 py-1">
                 <Avatar src={me.thumb || me.photo} name={me.name} size="xs" />
                 <span className="max-w-[96px] truncate text-xs font-semibold text-ivory">
@@ -134,9 +139,13 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
       )}
 
       <main
-        className={`flex flex-1 flex-col px-3.5 sm:px-5 ${
-          me ? 'py-4 sm:py-6' : 'justify-center py-6 safe-top'
-        } safe-bottom`}
+        className={
+          bleed
+            ? 'flex min-h-0 flex-1 flex-col'
+            : `flex flex-1 flex-col px-3.5 sm:px-5 ${
+                me ? 'py-4 sm:py-6' : 'justify-center py-6 safe-top'
+              } safe-bottom`
+        }
       >
         <AnimatePresence mode="wait">
           <motion.div
@@ -145,7 +154,7 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-1 flex-col"
+            className="flex min-h-0 flex-1 flex-col"
           >
             {renderPhaseContent()}
           </motion.div>

@@ -183,7 +183,7 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     for (let i = 0; i < categoryNames.length; i++) {
       await expect(pPage.getByRole('heading', { name: categoryNames[i] })).toBeVisible();
 
-      const candidateButtons = pPage.locator('input[aria-label="Buscar candidato"] >> xpath=ancestor::div[contains(@class,"surface-card")]//button');
+      const candidateButtons = pPage.getByTestId('candidatos').getByRole('button');
       await expect(candidateButtons.first()).toBeVisible();
       await candidateButtons.nth(0).click();
       await candidateButtons.nth(1).click();
@@ -223,9 +223,7 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await expect(ballotOptions.first()).toBeVisible();
     await ballotOptions.first().click();
 
-    await expect(pPage.getByRole('dialog')).toBeVisible();
-    await expect(pPage.getByRole('heading', { name: 'Confirmar voto' })).toBeVisible();
-    await pPage.getByRole('button', { name: 'Sí, confirmar voto' }).click();
+    await pPage.getByRole('button', { name: /^Votar por / }).click();
 
     await expect(pPage.getByRole('heading', { name: 'Voto registrado' })).toBeVisible();
     // Verifica que la lista de finalistas SIGUE visible y marca quién elegí
@@ -321,7 +319,7 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     const ballotOptions = pPage.locator('button', { hasText: 'Tocar para elegir' });
     await expect(ballotOptions.first()).toBeVisible();
     await ballotOptions.first().click();
-    await pPage.getByRole('button', { name: 'Sí, confirmar voto' }).click();
+    await pPage.getByRole('button', { name: /^Votar por / }).click();
     await expect(pPage.getByRole('heading', { name: 'Voto registrado' })).toBeVisible();
     // Verifica que la lista de finalistas SIGUE visible y marca quién elegí
     await expect(pPage.getByText('Participantes de esta categoría')).toBeVisible();

@@ -28,7 +28,6 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="gala-backdrop" aria-hidden="true" />
       <ConnectionBanner visible={game.hasConnectedOnce && !game.connected} />
 
       {!game.snapshot ? (
