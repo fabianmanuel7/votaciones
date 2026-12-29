@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { LockIcon, SparklesIcon } from '../ui/Icons';
 
@@ -6,11 +7,13 @@ export function SuspenseScreen({
   title,
   message,
   icon = 'sparkles',
+  children,
 }: {
   eyebrow: string;
   title: string;
   message: string;
   icon?: 'sparkles' | 'lock';
+  children?: ReactNode;
 }) {
   return (
     <motion.div
@@ -34,6 +37,7 @@ export function SuspenseScreen({
         <p className="text-base font-bold text-sand">{eyebrow}</p>
         <h1 className="font-display text-4xl leading-[1.08]">{title}</h1>
         <p className="mx-auto max-w-xs text-base leading-relaxed text-sand">{message}</p>
+        {children}
       </div>
     </motion.div>
   );

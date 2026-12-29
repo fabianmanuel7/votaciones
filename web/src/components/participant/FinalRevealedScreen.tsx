@@ -7,36 +7,12 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Avatar, CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
 import { CrownIcon, StopIcon, TrophyIcon, VolumeIcon } from '../ui/Icons';
 
-function VictoryChantPlayer({
-  winner,
-  autoPlay,
-}: {
-  winner: PublicParticipant;
-  autoPlay: boolean;
-}) {
+// El sonido automático sale del panel de administración (el portátil con parlante):
+// los celulares lo bloquean y, si no, sonarían todos a la vez.
+function VictoryChantPlayer({ winner }: { winner: PublicParticipant }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  const triedAutoPlayRef = useRef(false);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !winner.victoryAudio || !autoPlay || triedAutoPlayRef.current) return;
-    triedAutoPlayRef.current = true;
-
-    const promise = audio.play();
-    if (promise && typeof promise.then === 'function') {
-      promise
-        .then(() => {
-          setPlaying(true);
-          setBlocked(false);
-        })
-        .catch(() => {
-          setBlocked(true);
-          setPlaying(false);
-        });
-    }
-  }, [winner.victoryAudio, autoPlay]);
 
   useEffect(() => {
     return () => {
@@ -264,8 +240,6 @@ export function FinalRevealedScreen({
     );
   }
 
-  const firstWinnerWithAudio = revealed.winners.find((w) => Boolean(w.victoryAudio))?.id;
-
   const bannerLabel = isMultiple
     ? 'Ganadores compartidos'
     : iWonTiebreak
@@ -315,10 +289,7 @@ export function FinalRevealedScreen({
               >
                 {winner.name}
               </p>
-              <VictoryChantPlayer
-                winner={winner}
-                autoPlay={winner.id === firstWinnerWithAudio}
-              />
+              <VictoryChantPlayer winner={winner} />
             </div>
           ))}
         </div>

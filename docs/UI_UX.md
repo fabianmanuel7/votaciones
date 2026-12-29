@@ -17,13 +17,14 @@ Resumen del sistema visual, flujos y decisiones de interfaz implementados en `we
 - **Animaciones y accesibilidad**:
   - Solo `transform` y `opacity` con `motion`, envuelto en `<MotionConfig reducedMotion="user">`.
   - `@media (prefers-reduced-motion: reduce)` en CSS y respeto en `canvas-confetti` y `FinalRevealedScreen`.
-  - Sin sonido y sin depender de vibración.
+  - El único sonido es el cántico de victoria (en el equipo del admin; en el celular solo con botón). Sin depender de vibración.
   - Modales accesibles (`role="dialog"`, `aria-modal`, `aria-labelledby`, cierre con `Escape`).
 
 ## Compatibilidad con HTTP en red local
 
 - No se usan `getUserMedia`, `crypto.randomUUID`, Wake Lock, service workers ni Clipboard API.
-- Fotos con `<input type="file" accept="image/*" capture="user">`, decodificación con `createImageBitmap(..., { imageOrientation: 'from-image' })` y fallback a `HTMLImageElement`. Compresión en canvas a JPEG de lado máximo `1080 px` (calidad `0.85`) y miniatura de `256 px` (calidad `0.85`), con mensajes claros en español si el navegador no soporta HEIC.
+- Fotos con `<input type="file" accept="image/*" capture="user">`, decodificación con `createImageBitmap(..., { imageOrientation: 'from-image' })` y fallback a `HTMLImageElement`. Después se recorta en un cuadro con óvalo guía (arrastrar, pellizcar o control “Acercar”). Compresión en canvas a JPEG de lado máximo `1080 px` (calidad `0.85`) y miniatura de `256 px` (calidad `0.85`), con mensajes claros en español si el navegador no soporta HEIC.
+- Cántico: `<input type="file" accept="video/*" capture="user">` abre la cámara; el servidor extrae el audio a MP3.
 - IDs locales generados con timestamp + `Math.random()`.
 
 ## Privacidad y contrato en vivo
@@ -39,10 +40,11 @@ Resumen del sistema visual, flujos y decisiones de interfaz implementados en `we
 ## Flujos clave
 
 ### Participante
-1. **Bienvenida / Registro**: un dato por paso (nombre → edad → foto con vista previa circular y opción de repetir). Manejo de `409 NAME_TAKEN`, `400` y `429`.
+1. **Bienvenida / Registro**: un dato por paso (nombre → edad → foto con recorte → cántico opcional). Manejo de `409 NAME_TAKEN`, `400` y `429`.
 2. **Recuperación**: lista buscable de participantes activos ("Ya estaba jugando"), persiste `vot_recovery_name` para reenviar al reconectar.
 3. **Lobby**: contador y grid de avatares con entrada elástica.
-4. **Encuesta**: categorías una a una con contador, buscador desplegable, badges "Nuevo" y "Tú", tres puestos de podio (`5 / 3 / 1` pts), borrador local en `localStorage`, edición de categorías ya enviadas y pantalla de espera grupal.
+4. **Encuesta**: categorías una a una con contador, buscador desplegable, badge "Nuevo" (la propia persona no aparece), tres puestos de podio (`5 / 3 / 1` pts), borrador local en `localStorage`, edición de categorías ya enviadas y pantalla de espera grupal.
+   - En lobby y esperas hay un juego opcional, “¿Quién es?”.
 5. **Revisión y votación cerrada**: pantallas de suspenso.
 6. **Presentación y votación final**: entrada escalonada de finalistas en orden del servidor, boleta en dos pasos (tocar a la persona y luego "Votar por …", irreversible), "Voto registrado" y "Esta vez te toca esperar" sin mencionar edades ni grupos.
 7. **Desempate**: botón gigante con `pointerdown` (`isPrimary` únicamente), envío por lotes cada `200 ms` con `seq` incremental por intento y barras en vivo para espectadores; ruleta local sincronizada con `rouletteEndsAt`; estado `resolved` en suspenso sin revelar ganador.

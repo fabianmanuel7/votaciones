@@ -32,6 +32,7 @@ import {
   SearchIcon,
   SparklesIcon,
 } from '../ui/Icons';
+import { WaitingGame } from './WaitingGame';
 
 interface SurveyScreenProps {
   me: Me;
@@ -69,8 +70,8 @@ export function SurveyScreen({
   const submittedIds = survey?.submittedCategoryIds ?? me.surveySubmittedCategoryIds ?? [];
   const submittedSet = useMemo(() => new Set(submittedIds), [submittedIds]);
   const participantMap = useMemo(
-    () => new Map(participants.map((p) => [p.id, p])),
-    [participants],
+    () => new Map(participants.filter((p) => p.id !== me.id).map((p) => [p.id, p])),
+    [participants, me.id],
   );
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(() =>
@@ -130,10 +131,13 @@ export function SurveyScreen({
 
   const filteredCandidates = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const sorted = [...participants].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    // En la encuesta nadie se nomina a sí mismo.
+    const sorted = participants
+      .filter((p) => p.id !== me.id)
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
     if (!q) return sorted;
     return sorted.filter((p) => p.name.toLowerCase().includes(q));
-  }, [participants, search]);
+  }, [participants, search, me.id]);
 
   const updateDraft = (next: PartialSurveyDraft) => {
     setDraft(next);
@@ -291,6 +295,8 @@ export function SurveyScreen({
             </p>
           </div>
 
+          <WaitingGame participants={participants} meId={me.id} />
+
           <SecondaryButton
             fullWidth
             onClick={() => setShowOverview(true)}
@@ -367,7 +373,7 @@ export function SurveyScreen({
   }
 
   const alreadySubmitted = submittedSet.has(currentCategory.id);
-  const rows = Math.min(5, Math.max(3, Math.ceil(participants.length / 4)));
+  const rows = Math.min(5, Math.max(3, Math.ceil((participants.length - 1) / 4)));
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col">
@@ -456,9 +462,9 @@ export function SurveyScreen({
                       {slotPos + 1}º
                     </span>
                   )}
-                  {(person.id === me.id || person.isNew) && (
+                  {person.isNew && (
                     <span className="absolute right-0 top-0 bg-black px-1.5 text-[11px] font-extrabold leading-5 text-white">
-                      {person.id === me.id ? 'Tú' : 'Nuevo'}
+                      Nuevo
                     </span>
                   )}
                 </button>

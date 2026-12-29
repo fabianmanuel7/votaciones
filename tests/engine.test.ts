@@ -7,6 +7,7 @@ import type { SeedCategory } from '../server/db';
 import { EngineError, GameEngine } from '../server/engine';
 import {
   addParticipant,
+  TEST_SEED,
   admin,
   createTestEnv,
   jpeg,
@@ -292,6 +293,7 @@ describe('registro, sesión y administración de participantes', () => {
     addParticipant(engine, 'Ana', 20);
     addParticipant(engine, 'Beto', 22);
     addParticipant(engine, 'Carla', 30);
+    addParticipant(engine, 'Dora', 40);
     startSurvey(engine);
     expectEngineError(
       () =>
@@ -547,7 +549,8 @@ describe('flujo completo: encuesta, final, desempate y revelación', () => {
     const diego = addParticipant(engine, 'Diego', 35);
     startSurvey(engine);
     for (const p of [ana, beto, carla, diego]) {
-      engine.submitSurvey(p.id, { categoryId: 'cat-todos', picks: [ana.id, beto.id, carla.id] });
+      const others = [ana, beto, carla, diego].filter((x) => x.id !== p.id).map((x) => x.id);
+      engine.submitSurvey(p.id, { categoryId: 'cat-todos', picks: [others[0], others[1], others[2]] });
     }
     admin(engine, { type: 'phase:close_survey' });
     // ajustar finalistas para garantizar el empate que se desea
@@ -593,7 +596,8 @@ describe('flujo completo: encuesta, final, desempate y revelación', () => {
     const diego = addParticipant(engine, 'Diego', 35);
     startSurvey(engine);
     for (const p of [ana, beto, carla, diego]) {
-      engine.submitSurvey(p.id, { categoryId: 'cat-todos', picks: [ana.id, beto.id, carla.id] });
+      const others = [ana, beto, carla, diego].filter((x) => x.id !== p.id).map((x) => x.id);
+      engine.submitSurvey(p.id, { categoryId: 'cat-todos', picks: [others[0], others[1], others[2]] });
     }
     admin(engine, { type: 'phase:close_survey' });
     admin(engine, { type: 'finalists:set', categoryId: 'cat-todos', participantIds: [ana.id, beto.id] });
@@ -639,6 +643,7 @@ describe('reglas de grupo, finalista único y categorías vacías', () => {
     const ana = addParticipant(engine, 'Ana', 20);
     const beto = addParticipant(engine, 'Beto', 22);
     const eloy = addParticipant(engine, 'Eloy', 24);
+    const fina = addParticipant(engine, 'Fina', 23);
     const carla = addParticipant(engine, 'Carla', 30);
     const diego = addParticipant(engine, 'Diego', 35);
 
@@ -653,16 +658,16 @@ describe('reglas de grupo, finalista único y categorías vacías', () => {
       'INVALID_PICKS',
     );
     // los mayores también nominan, pero solo entre jóvenes
-    engine.submitSurvey(ana.id, { categoryId: 'cat-jovenes', picks: [beto.id, eloy.id, ana.id] });
-    engine.submitSurvey(beto.id, { categoryId: 'cat-jovenes', picks: [ana.id, eloy.id, beto.id] });
-    engine.submitSurvey(eloy.id, { categoryId: 'cat-jovenes', picks: [ana.id, beto.id, eloy.id] });
+    engine.submitSurvey(ana.id, { categoryId: 'cat-jovenes', picks: [beto.id, eloy.id, fina.id] });
+    engine.submitSurvey(beto.id, { categoryId: 'cat-jovenes', picks: [ana.id, eloy.id, fina.id] });
+    engine.submitSurvey(eloy.id, { categoryId: 'cat-jovenes', picks: [ana.id, beto.id, fina.id] });
     engine.submitSurvey(carla.id, { categoryId: 'cat-jovenes', picks: [ana.id, beto.id, eloy.id] });
     engine.submitSurvey(diego.id, { categoryId: 'cat-jovenes', picks: [beto.id, ana.id, eloy.id] });
 
     admin(engine, { type: 'phase:close_survey' });
     const finalists = adminSnapshot(engine).categories[0].finalists;
     expect(finalists.length).toBeGreaterThanOrEqual(2);
-    expect(finalists.every((f) => [ana.id, beto.id, eloy.id].includes(f.id))).toBe(true);
+    expect(finalists.every((f) => [ana.id, beto.id, eloy.id, fina.id].includes(f.id))).toBe(true);
 
     admin(engine, { type: 'phase:start_awards' });
     admin(engine, { type: 'final:open_voting' });
@@ -681,7 +686,7 @@ describe('reglas de grupo, finalista único y categorías vacías', () => {
     );
     engine.castVote(ana.id, { categoryId: 'cat-jovenes', round: 1, choiceId: finalists[0].id });
     const adminVoting = adminSnapshot(engine).voting!;
-    expect(adminVoting.eligibleIds.sort()).toEqual([ana.id, beto.id, eloy.id].sort());
+    expect(adminVoting.eligibleIds.sort()).toEqual([ana.id, beto.id, eloy.id, fina.id].sort());
     expect(adminVoting.votedIds).toEqual([ana.id]);
     // el snapshot público nunca expone las reglas de grupo de la categoría
     const pub = participantSnapshot(engine, ana.id);
@@ -694,6 +699,7 @@ describe('reglas de grupo, finalista único y categorías vacías', () => {
     const ana = addParticipant(engine, 'Ana', 20);
     addParticipant(engine, 'Beto', 22);
     addParticipant(engine, 'Carla', 30);
+    addParticipant(engine, 'Dora', 40);
     startSurvey(engine);
     admin(engine, { type: 'phase:close_survey' });
     admin(engine, { type: 'finalists:set', categoryId: 'cat-todos', participantIds: [ana.id] });
@@ -711,6 +717,7 @@ describe('reglas de grupo, finalista único y categorías vacías', () => {
     addParticipant(engine, 'Ana', 20);
     addParticipant(engine, 'Beto', 22);
     addParticipant(engine, 'Carla', 30);
+    addParticipant(engine, 'Dora', 40);
     startSurvey(engine);
     admin(engine, { type: 'phase:close_survey' });
     expect(adminSnapshot(engine).categories[0].status).toBe('no_finalists');
@@ -840,6 +847,7 @@ describe('retrocesos, archivo de votos y reapertura', () => {
     const ana = addParticipant(engine, 'Ana', 20);
     const beto = addParticipant(engine, 'Beto', 22);
     const carla = addParticipant(engine, 'Carla', 30);
+    addParticipant(engine, 'Dora', 40);
     startSurvey(engine);
     admin(engine, { type: 'phase:close_survey' });
     admin(engine, { type: 'finalists:set', categoryId: 'cat-a', participantIds: [ana.id, beto.id] });
@@ -892,6 +900,7 @@ describe('respaldo automático y borrado total', () => {
     addParticipant(engine, 'Ana', 20);
     addParticipant(engine, 'Beto', 22);
     addParticipant(engine, 'Carla', 30);
+    addParticipant(engine, 'Dora', 40);
     startSurvey(engine);
     await engine.waitForBackups();
     const files = readdirSync(env.config.backupsDir).filter((f) => f.endsWith('.sqlite'));
@@ -908,6 +917,7 @@ describe('respaldo automático y borrado total', () => {
     const ana = addParticipant(engine, 'Ana', 20);
     addParticipant(engine, 'Beto', 22);
     addParticipant(engine, 'Carla', 30);
+    addParticipant(engine, 'Dora', 40);
     startSurvey(engine);
     await engine.waitForBackups();
     const oldVersion = engine.getVersion();
@@ -980,10 +990,11 @@ describe('persistencia tras reinicio', () => {
     const ana = addParticipant(engine1, 'Ana', 20);
     addParticipant(engine1, 'Beto', 22);
     addParticipant(engine1, 'Carla', 30);
+    addParticipant(engine1, 'Dora', 40);
     startSurvey(engine1);
     // Enviar picks válidos
     const ids = (engine1.db.prepare('SELECT id FROM participant ORDER BY joined_at').all() as Array<{ id: string }>).map((r) => r.id);
-    engine1.submitSurvey(ana.id, { categoryId: 'cat-todos', picks: [ids[0], ids[1], ids[2]] });
+    engine1.submitSurvey(ana.id, { categoryId: 'cat-todos', picks: [ids[1], ids[2], ids[3]] });
     admin(engine1, { type: 'phase:close_survey' });
     admin(engine1, { type: 'phase:start_awards' });
     const version = engine1.getVersion();
@@ -1003,6 +1014,75 @@ describe('persistencia tras reinicio', () => {
     expect(engine2.authenticateParticipantToken(ana.token)?.name).toBe('Ana');
     expect(participantSnapshot(engine2, ana.id).current?.finalists.length).toBeGreaterThanOrEqual(1);
     const adminAfter = adminSnapshot(engine2);
-    expect(adminAfter.participants).toHaveLength(3);
+    expect(adminAfter.participants).toHaveLength(4);
+  });
+});
+
+describe('reglas nuevas: encuesta y desempate', () => {
+  it('rechaza elegirse a sí mismo en la encuesta', () => {
+    const { engine } = setup(FLOW_SEED);
+    const [ana, beto, carla] = ['Ana', 'Beto', 'Carla', 'Diego'].map((n) => addParticipant(engine, n, 22));
+    startSurvey(engine);
+    expectEngineError(
+      () => engine.submitSurvey(ana.id, { categoryId: 'cat-todos', picks: [beto.id, carla.id, ana.id] }),
+      'INVALID_PICKS',
+    );
+  });
+
+  it('quien se une al desempate sin haber votado nunca baja el promedio del equipo', async () => {
+    const { engine } = setup(FLOW_SEED, { timing: { countdownMs: 40, tapWindowMs: 300, rouletteMs: 50 } });
+    const [ana, beto, carla, diego] = ['Ana', 'Beto', 'Carla', 'Diego'].map((n) => addParticipant(engine, n, 22));
+    startSurvey(engine);
+    admin(engine, { type: 'phase:close_survey' });
+    admin(engine, { type: 'finalists:set', categoryId: 'cat-todos', participantIds: [ana.id, beto.id] });
+    admin(engine, { type: 'phase:start_awards' });
+    admin(engine, { type: 'final:open_voting' });
+    engine.castVote(ana.id, { categoryId: 'cat-todos', round: 1, choiceId: ana.id });
+    engine.castVote(beto.id, { categoryId: 'cat-todos', round: 1, choiceId: beto.id });
+    admin(engine, { type: 'final:close_voting' });
+    admin(engine, { type: 'final:start_tiebreak' });
+    const join = (id: string, finalistId: string) =>
+      engine.joinTiebreakTeam(id, { categoryId: 'cat-todos', round: 1, attempt: 1, finalistId });
+    join(carla.id, ana.id); // se une y casi no toca
+    join(diego.id, beto.id); // se une y toca mucho
+    admin(engine, { type: 'tiebreak:launch' });
+    await sleep(50);
+    const tap = (id: string, count: number) =>
+      engine.recordTaps(id, { categoryId: 'cat-todos', round: 1, attempt: 1, count });
+    tap(ana.id, 4);
+    tap(carla.id, 1);
+    tap(beto.id, 2);
+    tap(diego.id, 5);
+    await waitFor(() => adminSnapshot(engine).tiebreak?.status === 'finished', 2000);
+    const scores = adminSnapshot(engine).tiebreak!.result!.scores;
+    expect(scores.find((r) => r.finalistId === ana.id)).toMatchObject({ taps: 4, base: 1, score: 4 });
+    expect(scores.find((r) => r.finalistId === beto.id)).toMatchObject({ taps: 7, base: 2, score: 3.5 });
+  });
+
+  it('solo puede unirse al desempate quien vota en la categoría', () => {
+    const { engine } = setup(TEST_SEED);
+    const [ana, beto] = ['Ana', 'Beto', 'Carla', 'Diego'].map((n) => addParticipant(engine, n, 22));
+    const mayor = addParticipant(engine, 'Eva', 40);
+    startSurvey(engine);
+    admin(engine, { type: 'phase:close_survey' });
+    admin(engine, { type: 'finalists:set', categoryId: 'cat-jovenes', participantIds: [ana.id, beto.id] });
+    admin(engine, { type: 'phase:start_awards' });
+    admin(engine, { type: 'final:open_voting' });
+    const round = engine.buildSnapshot({ participantId: ana.id }).round;
+    engine.castVote(ana.id, { categoryId: 'cat-jovenes', round, choiceId: ana.id });
+    engine.castVote(beto.id, { categoryId: 'cat-jovenes', round, choiceId: beto.id });
+    admin(engine, { type: 'final:close_voting' });
+    admin(engine, { type: 'final:start_tiebreak' });
+    expect(participantSnapshot(engine, mayor.id).tiebreak?.canJoin).toBe(false);
+    expectEngineError(
+      () =>
+        engine.joinTiebreakTeam(mayor.id, {
+          categoryId: 'cat-jovenes',
+          round,
+          attempt: 1,
+          finalistId: ana.id,
+        }),
+      'NOT_ELIGIBLE',
+    );
   });
 });

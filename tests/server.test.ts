@@ -1,5 +1,8 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import ffmpegStatic from 'ffmpeg-static';
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, describe, expect, it } from 'vitest';
 import type {
@@ -610,5 +613,67 @@ describe('Socket.IO: juego completo, presencia, recuperación y expulsión', () 
     await admin.waitFor((s) => s.admin?.participants.find((p) => p.id === beto.participantId)?.active === false);
     ack = await adminCmd(admin, { type: 'participant:restore', participantId: beto.participantId });
     expect(ack.ok).toBe(true);
+  });
+});
+
+describe('cántico de victoria', () => {
+  const ffmpeg = ffmpegStatic as unknown as string;
+
+  /** Genera lo que mandaría la cámara de un celular: un video con sonido. */
+  function phoneVideo(seconds: number): Uint8Array<ArrayBuffer> {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'video-prueba-'));
+    const out = path.join(dir, 'grito.mov');
+    execFileSync(ffmpeg, [
+      '-loglevel', 'error',
+      '-f', 'lavfi', '-i', `testsrc=size=320x240:rate=15:duration=${seconds}`,
+      '-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`,
+      '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest', out,
+    ]);
+    const bytes = new Uint8Array(readFileSync(out));
+    rmSync(dir, { recursive: true, force: true });
+    return bytes;
+  }
+
+  async function register(baseUrl: string, name: string, audio: Uint8Array<ArrayBuffer>) {
+    const form = new FormData();
+    form.append('name', name);
+    form.append('age', '22');
+    form.append('photo', new Blob([new Uint8Array(jpeg('f'))], { type: 'image/jpeg' }), 'photo.jpg');
+    form.append('thumb', new Blob([new Uint8Array(jpeg('t'))], { type: 'image/jpeg' }), 'thumb.jpg');
+    form.append('audio', new Blob([audio], { type: 'video/quicktime' }), 'cantico.mov');
+    return fetch(`${baseUrl}/api/register`, { method: 'POST', body: form });
+  }
+
+  it('convierte un video del celular en MP3 y lo sirve por partes (lo exige Safari)', async () => {
+    const server = await startServer();
+    const res = await register(server.baseUrl, 'Grito', phoneVideo(12));
+    expect(res.status).toBe(201);
+    const { participantId } = (await res.json()) as { participantId: string };
+    const url = `${server.baseUrl}/api/audio/${participantId}`;
+
+    const whole = await fetch(url);
+    expect(whole.headers.get('content-type')).toBe('audio/mpeg');
+    expect(whole.headers.get('accept-ranges')).toBe('bytes');
+    const size = (await whole.arrayBuffer()).byteLength;
+    expect(whole.headers.get('content-length')).toBe(String(size));
+    // recortado a 10 s: ~160 KB a 128 kbps
+    expect(size).toBeGreaterThan(100_000);
+    expect(size).toBeLessThan(200_000);
+
+    const part = await fetch(url, { headers: { Range: 'bytes=0-1' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe(`bytes 0-1/${size}`);
+    expect((await part.arrayBuffer()).byteLength).toBe(2);
+
+    const tail = await fetch(url, { headers: { Range: 'bytes=-10' } });
+    expect((await tail.arrayBuffer()).byteLength).toBe(10);
+    expect((await fetch(url, { headers: { Range: `bytes=${size}-` } })).status).toBe(416);
+  });
+
+  it('rechaza con un mensaje claro un archivo sin sonido utilizable', async () => {
+    const server = await startServer();
+    const res = await register(server.baseUrl, 'Mudo', new TextEncoder().encode('#EXTM3U\nfile:///etc/hostname\n'));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'INVALID_AUDIO' });
   });
 });

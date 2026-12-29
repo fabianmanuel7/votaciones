@@ -89,6 +89,8 @@ export interface PublicTiebreak {
   /** Integrantes visibles por equipo (foto y nombre) para mostrar la alineación. */
   rosters?: Record<string, PublicParticipant[]>;
   myTeamId: string | null;
+  /** Si esta persona puede sumarse a un equipo (solo quien vota en la categoría). */
+  canJoin?: boolean;
   launchAt?: number;
   startAt?: number;
   endAt?: number;

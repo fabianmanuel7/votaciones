@@ -42,6 +42,15 @@ import {
   UsersIcon,
 } from '../ui/Icons';
 
+const TIEBREAK_STATUS_LABELS = {
+  ready: 'Lista para lanzar',
+  countdown: 'Cuenta regresiva',
+  active: 'En curso',
+  finished: 'Terminada',
+  roulette: 'Sorteando',
+  resolved: 'Resuelta',
+} as const;
+
 export type AdminCommandDraft =
   | { type: 'phase:start_survey' }
   | { type: 'phase:close_survey' }
@@ -431,7 +440,7 @@ export function AdminControlSection({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-gold-bright">
-              Fase actual · v{snapshot.version}
+              Fase actual
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-gold-gradient leading-tight">
               {PHASE_LABELS[phase]}
@@ -653,7 +662,7 @@ export function AdminControlSection({
               Equipos en desempate
             </h3>
             <span className="rounded-full border border-gold/30 bg-obsidian/70 px-3 py-1 text-xs font-semibold text-sand">
-              Intento {tb.attempt}/{tb.maxAttempts} · {tb.status}
+              Intento {tb.attempt}/{tb.maxAttempts} · {TIEBREAK_STATUS_LABELS[tb.status]}
               {tb.resolvedBy ? ` · ${TIEBREAK_RESOLUTION_LABELS[tb.resolvedBy]}` : ''}
             </span>
           </div>

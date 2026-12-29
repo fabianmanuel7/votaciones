@@ -1,11 +1,29 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { WINNER_METHOD_LABELS } from '../../../../shared/constants';
 import type { GalleryItem } from '../../../../shared/types';
+import { drawWinnersPoster } from '../../lib/poster';
 import { CartelHeader, PhotoFill } from '../ui/GalaUI';
 
 const TONES = ['bg-gold text-black', 'bg-cyan text-black', 'bg-pink text-white'];
 
 export function GalleryScreen({ gallery }: { gallery: GalleryItem[] }) {
+  const [poster, setPoster] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const makePoster = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      setPoster(await drawWinnersPoster(gallery));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-2xl flex-1 pb-4 safe-bottom">
       <CartelHeader
@@ -13,6 +31,40 @@ export function GalleryScreen({ gallery }: { gallery: GalleryItem[] }) {
         tone="pink"
         left="¡Gracias por participar en la Premiación en la Finca!"
       />
+
+      {gallery.length > 0 && (
+        <div className="space-y-2 px-1 pt-1">
+          {poster ? (
+            <>
+              <p className="text-center text-sm font-bold text-sand">
+                Mantén presionada la imagen para guardarla.
+              </p>
+              <img src={poster} alt="Cartel de ganadores" className="w-full" />
+              <a
+                href={poster}
+                download="premiacion-en-la-finca.jpg"
+                className="font-display flex min-h-[52px] items-center justify-center bg-white text-xl text-black"
+              >
+                Descargar imagen
+              </a>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void makePoster()}
+              className="font-display min-h-[56px] w-full bg-white text-xl text-black"
+            >
+              {busy ? 'Creando imagen…' : 'Crear imagen de recuerdo'}
+            </button>
+          )}
+          {failed && (
+            <p className="text-center text-sm font-bold text-ruby-soft">
+              No se pudo crear la imagen. Inténtalo de nuevo.
+            </p>
+          )}
+        </div>
+      )}
 
       {gallery.length === 0 ? (
         <p className="py-10 text-center text-base text-sand">Aún no se han registrado ganadores.</p>

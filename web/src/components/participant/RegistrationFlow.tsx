@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import type { Ack, PublicParticipant } from '../../../../shared/types';
 import { ApiError, registerParticipant } from '../../lib/api';
-import { processParticipantPhoto, type ProcessedPhoto } from '../../lib/image';
+import {
+  cropParticipantPhoto,
+  preparePhotoSource,
+  type CropRect,
+  type ProcessedPhoto,
+} from '../../lib/image';
 import { setParticipantToken } from '../../lib/storage';
 import {
   Avatar,
@@ -23,18 +28,21 @@ import {
   TrashIcon,
   UserPlusIcon,
 } from '../ui/Icons';
+import { PhotoCropper } from './PhotoCropper';
 
 type FlowMode = 'welcome' | 'register' | 'recover' | 'pending';
 type RegisterStep = 'name' | 'age' | 'photo' | 'chant';
 
 interface SelectedAudio {
   blob: Blob;
+  isVideo: boolean;
   filename: string;
   previewUrl: string;
 }
 
 const MAX_CHANT_SECONDS = 10;
-const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+// Los videos de la cámara pesan bastante; el servidor solo guarda 10 s de sonido.
+const MAX_AUDIO_BYTES = 80 * 1024 * 1024;
 
 function canRecordInBrowser(): boolean {
   return (
@@ -104,6 +112,8 @@ export function RegistrationFlow({
   const [ageInput, setAgeInput] = useState('');
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [processingPhoto, setProcessingPhoto] = useState(false);
+  const [cropSource, setCropSource] = useState<{ blob: Blob; url: string } | null>(null);
+  const [cropping, setCropping] = useState(false);
 
   const [audio, setAudio] = useState<SelectedAudio | null>(null);
   const [recording, setRecording] = useState(false);
@@ -118,6 +128,8 @@ export function RegistrationFlow({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const cropUrlRef = useRef<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
   const audioPreviewUrlRef = useRef<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -155,6 +167,9 @@ export function RegistrationFlow({
   useEffect(() => {
     return () => {
       stopActiveRecording();
+      if (cropUrlRef.current) {
+        URL.revokeObjectURL(cropUrlRef.current);
+      }
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
       }
@@ -235,8 +250,11 @@ export function RegistrationFlow({
     setError(null);
     setProcessingPhoto(true);
     try {
-      const processed = await processParticipantPhoto(file);
-      replacePhoto(processed);
+      const blob = await preparePhotoSource(file);
+      if (cropUrlRef.current) URL.revokeObjectURL(cropUrlRef.current);
+      cropUrlRef.current = URL.createObjectURL(blob);
+      setCropSource({ blob, url: cropUrlRef.current });
+      setCropping(true);
     } catch (err) {
       setError(
         err instanceof Error
@@ -248,6 +266,19 @@ export function RegistrationFlow({
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+    }
+  };
+
+  const handleCrop = async (crop: CropRect) => {
+    if (!cropSource) return;
+    setProcessingPhoto(true);
+    try {
+      replacePhoto(await cropParticipantPhoto(cropSource.blob, crop));
+      setCropping(false);
+    } catch {
+      setError('No pudimos recortar la foto. Intenta con otra.');
+    } finally {
+      setProcessingPhoto(false);
     }
   };
 
@@ -297,11 +328,12 @@ export function RegistrationFlow({
           const previewUrl = URL.createObjectURL(blob);
           replaceAudio({
             blob,
+            isVideo: false,
             filename: `cantico.${extensionForMime(type)}`,
             previewUrl,
           });
         } else if (blob.size > MAX_AUDIO_BYTES) {
-          setError('La nota de voz superó los 4 MB. Graba una más corta.');
+          setError('La grabación pesa demasiado. Graba una más corta.');
         }
       };
 
@@ -336,23 +368,21 @@ export function RegistrationFlow({
   const handleAudioFileChange = (file: File | undefined) => {
     if (!file) return;
     setError(null);
+    if (audioInputRef.current) audioInputRef.current.value = '';
+    if (videoInputRef.current) videoInputRef.current.value = '';
     if (file.size > MAX_AUDIO_BYTES) {
-      setError('La nota de voz es demasiado grande (máximo 4 MB).');
-      if (audioInputRef.current) audioInputRef.current.value = '';
+      setError('Ese archivo pesa demasiado. Graba uno de unos 10 segundos.');
       return;
     }
     const ext = file.name.includes('.')
       ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()
       : extensionForMime(file.type);
-    const previewUrl = URL.createObjectURL(file);
     replaceAudio({
       blob: file,
+      isVideo: file.type.startsWith('video/'),
       filename: `cantico.${ext || 'm4a'}`,
-      previewUrl,
+      previewUrl: URL.createObjectURL(file),
     });
-    if (audioInputRef.current) {
-      audioInputRef.current.value = '';
-    }
   };
 
   const handleSubmitRegister = async (skipAudio = false) => {
@@ -403,6 +433,8 @@ export function RegistrationFlow({
         setStep('name');
         setError(err.message);
       } else if (err instanceof Error) {
+        // Si falló el cántico, se quita para poder entrar sin él.
+        if (err instanceof ApiError && err.code === 'INVALID_AUDIO') replaceAudio(null);
         setError(err.message);
       } else {
         setError('No se pudo completar el registro. Inténtalo de nuevo.');
@@ -638,8 +670,20 @@ export function RegistrationFlow({
                   }}
                 />
 
+                {cropping && cropSource ? (
+                  <PhotoCropper
+                    src={cropSource.url}
+                    busy={processingPhoto}
+                    onConfirm={(crop) => void handleCrop(crop)}
+                    onCancel={() => {
+                      setCropping(false);
+                      fileInputRef.current?.click();
+                    }}
+                  />
+                ) : (
+                  <>
                 <div className="flex flex-col items-center gap-4">
-                  <div className="relative flex h-48 w-48 items-center justify-center overflow-hidden rounded-full border-2 border-gold/55 bg-velvet">
+                  <div className="relative flex h-60 w-60 items-center justify-center overflow-hidden border-[9px] border-white bg-velvet">
                     {photo ? (
                       <img
                         src={photo.previewUrl}
@@ -655,6 +699,12 @@ export function RegistrationFlow({
                       </div>
                     )}
                   </div>
+
+                  {photo && cropSource && (
+                    <SecondaryButton fullWidth onClick={() => setCropping(true)}>
+                      Ajustar recorte
+                    </SecondaryButton>
+                  )}
 
                   <SecondaryButton
                     fullWidth
@@ -678,6 +728,8 @@ export function RegistrationFlow({
                 >
                   Siguiente
                 </GoldButton>
+                  </>
+                )}
               </div>
             )}
 
@@ -691,88 +743,97 @@ export function RegistrationFlow({
                     Tu cántico de victoria
                   </h2>
                   <p className="text-sm leading-relaxed text-sand">
-                    Graba o sube una nota de voz corta (máx. {MAX_CHANT_SECONDS} s) celebrando. Si
-                    ganas una categoría, ¡se reproducirá al revelarte!
+                    Grábate celebrando, máximo {MAX_CHANT_SECONDS} segundos. Si ganas una categoría,
+                    suena en el parlante cuando te revelen.
                   </p>
                 </div>
 
+                {/* La cámara sí funciona en la red local; el micrófono del navegador no. */}
+                <input
+                  ref={videoInputRef}
+                  id="reg-video"
+                  type="file"
+                  accept="video/*"
+                  capture="user"
+                  className="sr-only"
+                  onChange={(e) => handleAudioFileChange(e.target.files?.[0])}
+                />
                 <input
                   ref={audioInputRef}
                   id="reg-audio"
                   type="file"
-                  accept="audio/*"
-                  capture
+                  accept="audio/*,video/*"
                   className="sr-only"
                   onChange={(e) => handleAudioFileChange(e.target.files?.[0])}
                 />
 
-                <div className="flex flex-col items-center gap-3.5 rounded-3xl border border-gold/25 bg-obsidian/65 p-5">
-                  <div
-                    className={`flex h-20 w-20 items-center justify-center rounded-full border-2 ${
-                      recording
-                        ? 'border-ruby-soft bg-wine/70 text-ivory animate-pulse'
-                        : audio
-                          ? 'border-emerald-soft/60 bg-emerald-soft/15 text-emerald-soft'
-                          : 'border-gold/45 bg-velvet text-gold-bright'
-                    }`}
-                  >
-                    <MicIcon className="h-9 w-9" />
-                  </div>
-
+                <div className="flex flex-col items-center gap-3">
                   {recording && (
-                    <p className="font-display text-lg font-bold text-ivory tabular-nums">
+                    <p className="font-display text-2xl text-ivory tabular-nums">
                       Grabando… 0:{String(recordSeconds).padStart(2, '0')} / 0:{MAX_CHANT_SECONDS}
                     </p>
                   )}
 
                   {audio && !recording && (
                     <div className="w-full space-y-2.5">
-                      <audio controls src={audio.previewUrl} className="w-full" />
+                      {audio.isVideo ? (
+                        <video
+                          controls
+                          playsInline
+                          src={audio.previewUrl}
+                          aria-label="Tu cántico grabado"
+                          className="max-h-56 w-full bg-velvet"
+                        />
+                      ) : (
+                        <audio controls src={audio.previewUrl} className="w-full" />
+                      )}
                       <div className="flex justify-center">
                         <button
                           type="button"
                           onClick={() => replaceAudio(null)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ruby-soft hover:underline"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-ruby-soft underline"
                         >
-                          <TrashIcon className="h-3.5 w-3.5" />
-                          Quitar nota de voz
+                          <TrashIcon className="h-4 w-4" />
+                          Quitar cántico
                         </button>
                       </div>
                     </div>
                   )}
 
                   <div className="w-full space-y-2">
-                    {supportsMic && (
-                      recording ? (
-                        <SecondaryButton fullWidth onClick={handleStopMicRecord}>
-                          <StopIcon className="h-4 w-4 text-ruby-soft" />
-                          Detener grabación
-                        </SecondaryButton>
-                      ) : (
+                    {recording ? (
+                      <SecondaryButton fullWidth onClick={handleStopMicRecord}>
+                        <StopIcon className="h-4 w-4 text-ruby-soft" />
+                        Detener grabación
+                      </SecondaryButton>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() =>
+                            supportsMic
+                              ? void handleStartMicRecord()
+                              : videoInputRef.current?.click()
+                          }
+                          className="btn-pink flex min-h-[56px] w-full items-center justify-center gap-2 px-3"
+                        >
+                          <MicIcon className="h-6 w-6" />
+                          {audio ? 'Volver a grabar' : 'Grabar mi cántico'}
+                        </button>
+                        {!supportsMic && !audio && (
+                          <p className="text-center text-xs font-bold text-sand">
+                            Se abre la cámara para grabar. Solo usamos el sonido.
+                          </p>
+                        )}
                         <SecondaryButton
                           fullWidth
                           disabled={submitting}
-                          onClick={() => void handleStartMicRecord()}
+                          onClick={() => audioInputRef.current?.click()}
                         >
-                          <MicIcon className="h-5 w-5" />
-                          {audio ? 'Volver a grabar' : 'Grabar con micrófono'}
+                          Elegir un audio o video guardado
                         </SecondaryButton>
-                      )
-                    )}
-
-                    {!recording && (
-                      <SecondaryButton
-                        fullWidth
-                        disabled={submitting}
-                        onClick={() => audioInputRef.current?.click()}
-                      >
-                        <MicIcon className="h-5 w-5" />
-                        {audio
-                          ? 'Cambiar nota de voz'
-                          : supportsMic
-                            ? 'O subir un audio'
-                            : 'Grabar o subir nota de voz'}
-                      </SecondaryButton>
+                      </>
                     )}
                   </div>
                 </div>

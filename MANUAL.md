@@ -63,20 +63,23 @@ El panel muestra en todo momento la fase actual, el siguiente paso, cuántos han
 | Fase | Qué hacer en el panel | Qué ven los invitados |
 | --- | --- | --- |
 | **Lobby** | Invitar a registrarse (nombre, edad, foto). Esperar a que lleguen. | Bienvenida, registro y lobby con fotos y contador de llegados. |
-| **Encuesta** | Pulsa **Empezar encuesta** cuando la mayoría esté registrada. Los rezagados pueden entrar mientras esté abierta. | Categorías una a una: eligen top 1, top 2 y top 3 (5, 3 y 1 puntos). Pueden corregir hasta que cierres. |
+| **Encuesta** | Pulsa **Empezar encuesta** cuando la mayoría esté registrada (mínimo 4 personas; nadie puede nominarse a sí mismo). Los rezagados pueden entrar mientras esté abierta. | Categorías una a una: eligen top 1, top 2 y top 3 (5, 3 y 1 puntos). Pueden corregir hasta que cierres. |
 | **Revisión** | Espera a que todos terminen (o cierra con los que falten). Pulsa **Cerrar encuesta**. En la pestaña **Personas** ves quién falta. Revisa finalistas por categoría si quieres ajustarlos antes de empezar. | Pantalla de suspenso. |
 | **Presentación** | Pulsa **Empezar premiación**. Se muestra la primera categoría con finalistas. Cuando estén listos, pulsa **Abrir votación**. | Nombre de la categoría y nominados. |
 | **Votación final** | Los del grupo permitido votan. Mira el contador de “han votado / faltan”. Cuando terminen, pulsa **Cerrar votación**. | Boleta con finalistas en orden aleatorio (igual para todos) o “Esta vez te toca esperar” si su grupo no vota. |
 | **Cerrada** | Si hay **ganador único**, pulsa **Revelar ganador**. Si hay **empate en el primer puesto**, pulsa **Iniciar desempate**. Si nadie votó, puedes **Siguiente categoría** para saltarla. | Suspenso. |
-| **Desempate** | Revisa cuántos conectados tiene cada equipo y pulsa **Lanzar** (cuenta regresiva de 3 s + 10 s de toques). Al terminar, si hay ganador, **Revelar ganador**. Si sigue el empate: **Repetir** (una sola vez), o **Sortear** / **Ganadores compartidos**. | Equipos enfrentados, cuenta regresiva, botón gigante de toques y barras en vivo. Los que no son de ningún equipo miran las barras. |
-| **Revelado** | Pulsa **Siguiente categoría** hasta terminar todas. | Ganador, conteo de votos y confeti. |
-| **Final** | Descarga **JSON** o **CSV** si quieres guardar resultados. | Galería de ganadores con foto. |
+| **Desempate** | Revisa cuántos conectados tiene cada equipo y pulsa **Lanzar** (cuenta regresiva de 3 s + 10 s de toques). Al terminar, si hay ganador, **Revelar ganador**. Si sigue el empate: **Repetir** (una sola vez), o **Sortear** / **Ganadores compartidos**. | Equipos enfrentados, cuenta regresiva, botón gigante de toques y barras en vivo. Quien puede votar en la categoría y no quedó en un equipo puede unirse a uno; los demás miran. |
+| **Revelado** | El cántico del ganador suena en el equipo del panel (hay botón para repetirlo o detenerlo). Pulsa **Siguiente categoría** hasta terminar todas. | Ganador, conteo de votos y confeti. |
+| **Final** | Descarga **JSON** o **CSV** si quieres guardar resultados. | Galería de ganadores con foto y opción de crear una imagen de recuerdo. |
 
 ### Recomendaciones durante las fases
 
+- **Sonido:** conecta a un parlante el equipo desde el que manejas el panel, con el volumen arriba. Si la barra amarilla dice “Toca para que suene”, pulsa **Reproducir**. Pruébalo en el ensayo.
+- **Cántico:** al registrarse, “Grabar mi cántico” abre la cámara; se graban celebrando y la app se queda solo con el sonido (máximo 10 s).
+
 - **Registro:** si alguien repite nombre, el sistema le pide un apodo. Si la foto sale girada o falla, que repita la foto antes de continuar.
 - **Encuesta:** se puede cerrar aunque falte gente; cuentan las categorías ya enviadas. Quien no terminó no suma puntos.
-- **Votación:** un voto por persona y no se puede cambiar; el invitado confirma en un modal. Si alguien se bloquea o pierde señal, al volver a abrir la app retoma la sesión; si perdió el token, usa “Ya estaba jugando” y tú apruebas la recuperación en **Personas**.
+- **Votación:** un voto por persona y no se puede cambiar; el invitado toca a la persona y confirma con “Votar por …”. Si alguien se bloquea o pierde señal, al volver a abrir la app retoma la sesión; si perdió el token, usa “Ya estaba jugando” y tú apruebas la recuperación en **Personas**.
 - **Conexiones:** si un invitado aparece desconectado, pídele que reactive el WiFi y vuelva a abrir la página; al reconectar recibe el estado actual. No hace falta reiniciar nada.
 - **Desempate:** la puntuación es toques totales del equipo divididos entre sus miembros conectados justo al lanzar. Si un equipo tiene 0 conectados, no puede ganar por toques. Un miembro que se desconecte durante la batalla no baja el denominador. Los toques solo cuentan dentro de la ventana y hasta 15 por segundo por celular; se cuenta un solo dedo.
 - **Empates en la votación:** solo hay desempate si empatan en el **primer lugar**. Un empate en el segundo puesto no importa.

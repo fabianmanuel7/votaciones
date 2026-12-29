@@ -21,6 +21,7 @@ import {
   UsersIcon,
 } from '../ui/Icons';
 import { AdminCategoriesSection } from './AdminCategoriesSection';
+import { AdminChantPlayer } from './AdminChantPlayer';
 import { AdminControlSection, type AdminCommandDraft } from './AdminControlSection';
 import { AdminDangerZone } from './AdminDangerZone';
 import { AdminParticipantsSection } from './AdminParticipantsSection';
@@ -204,13 +205,17 @@ export function AdminApp({ game }: { game: GameSocketState }) {
                   connected ? 'bg-emerald-soft' : 'bg-ruby-soft'
                 }`}
               />
-              {connected ? 'En línea' : 'Desconectado'} · v{snapshot.version}
+              {connected ? 'En línea' : 'Desconectado'}
             </span>
             <SecondaryButton size="sm" onClick={() => void handleLogout()}>
               <LogoutIcon className="h-4 w-4" />
               <span className="hidden sm:inline">Salir</span>
             </SecondaryButton>
           </div>
+        </div>
+
+        <div className="mx-auto mt-2 w-full max-w-5xl empty:hidden">
+          <AdminChantPlayer snapshot={snapshot} />
         </div>
 
         {/* Navigation tabs */}
@@ -273,10 +278,13 @@ export function AdminApp({ game }: { game: GameSocketState }) {
               busy={cmdBusy}
               onCommand={handleCommand}
             />
-            <AdminDangerZone
-              busy={cmdBusy}
-              onWipeAll={() => handleCommand({ type: 'admin:wipe_all' })}
-            />
+            {/* Fuera de esas fases no se muestra, para no borrar el evento por error. */}
+            {(snapshot.phase === 'LOBBY' || snapshot.phase === 'FIN') && (
+              <AdminDangerZone
+                busy={cmdBusy}
+                onWipeAll={() => handleCommand({ type: 'admin:wipe_all' })}
+              />
+            )}
           </div>
         )}
 

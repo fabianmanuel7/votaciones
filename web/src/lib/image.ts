@@ -11,11 +11,13 @@ interface DecodedImage {
   cleanup: () => void;
 }
 
+/** Foto sin recortar: grande para poder acercar sin perder detalle. */
+const SOURCE_MAX_SIDE = 2160;
 const PHOTO_MAX_SIDE = 1080;
 const THUMB_MAX_SIDE = 256;
 const JPEG_QUALITY = 0.85;
 
-function decodeWithImageElement(file: File): Promise<DecodedImage> {
+function decodeWithImageElement(file: Blob): Promise<DecodedImage> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -40,7 +42,7 @@ function decodeWithImageElement(file: File): Promise<DecodedImage> {
   });
 }
 
-async function decodeImage(file: File): Promise<DecodedImage> {
+async function decodeImage(file: Blob): Promise<DecodedImage> {
   if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await createImageBitmap(file, {
@@ -62,15 +64,25 @@ async function decodeImage(file: File): Promise<DecodedImage> {
   return decodeWithImageElement(file);
 }
 
+/** Recorte cuadrado en píxeles de la foto. */
+export interface CropRect {
+  x: number;
+  y: number;
+  size: number;
+}
+
 function renderResizedJpeg(
   decoded: DecodedImage,
   maxSide: number,
   quality: number,
+  crop?: CropRect,
 ): Promise<Blob> {
-  const longest = Math.max(decoded.width, decoded.height);
+  const sourceW = crop ? crop.size : decoded.width;
+  const sourceH = crop ? crop.size : decoded.height;
+  const longest = Math.max(sourceW, sourceH);
   const scale = longest > maxSide ? maxSide / longest : 1;
-  const targetW = Math.max(1, Math.round(decoded.width * scale));
-  const targetH = Math.max(1, Math.round(decoded.height * scale));
+  const targetW = Math.max(1, Math.round(sourceW * scale));
+  const targetH = Math.max(1, Math.round(sourceH * scale));
 
   const canvas = document.createElement('canvas');
   canvas.width = targetW;
@@ -85,7 +97,17 @@ function renderResizedJpeg(
   ctx.fillRect(0, 0, targetW, targetH);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(decoded.source, 0, 0, targetW, targetH);
+  ctx.drawImage(
+    decoded.source,
+    crop?.x ?? 0,
+    crop?.y ?? 0,
+    sourceW,
+    sourceH,
+    0,
+    0,
+    targetW,
+    targetH,
+  );
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(
@@ -103,11 +125,10 @@ function renderResizedJpeg(
 }
 
 /**
- * Decodifica una foto respetando orientación EXIF y genera dos JPEGs:
- * - photo: lado máximo 1080 px, calidad 0.85
- * - thumb: lado máximo 256 px, calidad 0.85
+ * Decodifica una foto respetando la orientación EXIF y la deja lista para
+ * recortar (lado máximo 2160 px).
  */
-export async function processParticipantPhoto(file: File): Promise<ProcessedPhoto> {
+export async function preparePhotoSource(file: File): Promise<Blob> {
   const lowerName = file.name.toLowerCase();
   const isHeic =
     file.type === 'image/heic' ||
@@ -130,9 +151,23 @@ export async function processParticipantPhoto(file: File): Promise<ProcessedPhot
   }
 
   try {
+    return await renderResizedJpeg(decoded, SOURCE_MAX_SIDE, 0.92);
+  } finally {
+    decoded.cleanup();
+  }
+}
+
+/**
+ * Recorta y genera los dos JPEG que se suben:
+ * - photo: lado máximo 1080 px
+ * - thumb: lado máximo 256 px
+ */
+export async function cropParticipantPhoto(source: Blob, crop: CropRect): Promise<ProcessedPhoto> {
+  const decoded = await decodeImage(source);
+  try {
     const [photoBlob, thumbBlob] = await Promise.all([
-      renderResizedJpeg(decoded, PHOTO_MAX_SIDE, JPEG_QUALITY),
-      renderResizedJpeg(decoded, THUMB_MAX_SIDE, JPEG_QUALITY),
+      renderResizedJpeg(decoded, PHOTO_MAX_SIDE, JPEG_QUALITY, crop),
+      renderResizedJpeg(decoded, THUMB_MAX_SIDE, JPEG_QUALITY, crop),
     ]);
     const previewUrl = URL.createObjectURL(photoBlob);
     return { photoBlob, thumbBlob, previewUrl };

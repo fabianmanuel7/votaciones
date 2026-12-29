@@ -362,8 +362,9 @@ export function TiebreakScreen({
   }
 
   const myContender = contenders.find((c) => c.id === myTeamId) ?? null;
+  const mayJoin = tiebreak.canJoin !== false;
   const canJoinTeam =
-    !myTeamId && (status === 'ready' || status === 'countdown' || status === 'active');
+    mayJoin && !myTeamId && (status === 'ready' || status === 'countdown' || status === 'active');
 
   const renderContenderCards = (mode: 'plain' | 'live_mystery' | 'sealed') => (
     <div
@@ -639,7 +640,9 @@ export function TiebreakScreen({
           <p className="text-sm sm:text-[15px] text-sand leading-relaxed">
             {myContender
               ? `Estás en el equipo de ${myContender.name} porque votaste por esa persona. Esperando que el admin lance la batalla.`
-              : '¡Hubo empate! Como no votaste por ninguno de los empatados, elige el equipo que quieres apoyar.'}
+              : mayJoin
+                ? '¡Hubo empate! Como no votaste por ninguno de los empatados, elige el equipo que quieres apoyar.'
+                : '¡Hubo empate! Esta vez te toca mirar la batalla.'}
           </p>
         )}
 
@@ -657,12 +660,14 @@ export function TiebreakScreen({
             <p className="mt-2 text-sm font-bold uppercase tracking-[0.14em] text-gold-bright">
               {myContender
                 ? `¡Prepárate para pulsar por ${myContender.name}!`
-                : '¡Prepárate! Elige un equipo abajo'}
+                : mayJoin
+                  ? '¡Prepárate! Elige un equipo abajo'
+                  : '¡Empieza la batalla!'}
             </p>
           </div>
         )}
 
-        {status === 'active' && !myContender && (
+        {status === 'active' && !myContender && mayJoin && (
           <div className="space-y-2 pt-1">
             <p className="text-sm text-sand leading-relaxed">
               ¡La batalla está en marcha! Elige un equipo abajo para ayudarle pulsando rápido su botón.
@@ -695,7 +700,7 @@ export function TiebreakScreen({
         status === 'finished' ? 'sealed' : status === 'active' ? 'live_mystery' : 'plain',
       )}
 
-      {(status === 'ready' || canJoinTeam) && (
+      {(myContender ? status === 'ready' : canJoinTeam) && (
         <GalaCard className="text-center text-sm text-sand space-y-1.5 leading-relaxed">
           {myContender ? (
             <p>

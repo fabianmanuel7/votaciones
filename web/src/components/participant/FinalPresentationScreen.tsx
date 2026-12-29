@@ -14,6 +14,9 @@ export function FinalPresentationScreen({ current }: { current?: PublicCurrent }
   }
 
   const count = current.finalists.length;
+  // Con uno o dos finalistas las filas serían tan altas que la foto quedaría en una tira.
+  const big = count <= 2;
+  const solo = count === 1;
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
@@ -29,7 +32,7 @@ export function FinalPresentationScreen({ current }: { current?: PublicCurrent }
         }
       />
 
-      <div className="flex flex-1 flex-col gap-1 py-1">
+      <div className={`flex flex-1 flex-col gap-1 py-1 ${solo ? 'justify-center' : ''}`}>
         {current.finalists.map((finalist, index) => (
           <motion.div
             key={finalist.id}
@@ -40,12 +43,16 @@ export function FinalPresentationScreen({ current }: { current?: PublicCurrent }
               delay: Math.min(index * 0.22, 1.4),
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="flex min-h-[92px] flex-1 bg-white text-black"
+            className={`flex bg-white text-black ${solo ? 'flex-col' : big ? 'min-h-[220px] flex-1 flex-col' : 'min-h-[92px] flex-1'}`}
           >
-            <span className="relative w-[32%] max-w-[128px] shrink-0">
+            <span
+              className={`relative ${solo ? 'aspect-square w-full' : big ? 'min-h-0 w-full flex-1' : 'w-[32%] max-w-[128px] shrink-0'}`}
+            >
               <PhotoFill src={finalist.photo || finalist.thumb} name={finalist.name} />
             </span>
-            <span className="font-display min-w-0 flex-1 self-center py-2 pl-4 text-[clamp(24px,8.5vw,34px)] leading-[1.05] break-words">
+            <span
+              className={`font-display min-w-0 text-[clamp(24px,8.5vw,34px)] leading-[1.05] break-words ${big ? 'px-4 py-2 text-center' : 'flex-1 self-center py-2 pl-4'}`}
+            >
               {finalist.name}
             </span>
           </motion.div>

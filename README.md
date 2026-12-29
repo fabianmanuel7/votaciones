@@ -13,7 +13,7 @@ Todo corre en un solo proceso Node en un portátil Windows conectado a un router
 ## Requisitos
 
 - Windows 10/11 (probado con Node 24 LTS).
-- Node.js 24 y npm. Solo se necesita internet **una vez**, para instalar dependencias y compilar.
+- Node.js 24 y npm. Solo se necesita internet **una vez**, para instalar dependencias y compilar (incluye descargar `ffmpeg`, que convierte los cánticos).
 - Un router WiFi (puede no tener internet) y celulares con navegador moderno.
 
 ## Instalación (una sola vez, con internet)
@@ -34,6 +34,8 @@ npm run setup -- --pin 1234
 ```
 
 Si nunca ejecutas `setup`, el PIN por defecto del panel es **`2468`**. Cámbialo antes del evento.
+
+Si ya la tenías instalada y actualizas el código, repite `npm install` y `npm run build` **con internet**. Si al arrancar aparece el aviso de que falta `ffmpeg`, los cánticos no se podrán guardar: vuelve a ejecutar `npm install`.
 
 ## Uso durante el evento (sin internet)
 

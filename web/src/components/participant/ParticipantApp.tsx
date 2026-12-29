@@ -10,12 +10,17 @@ import { RegistrationFlow } from './RegistrationFlow';
 import { SurveyScreen } from './SurveyScreen';
 import { SuspenseScreen } from './SuspenseScreen';
 import { TiebreakScreen } from './TiebreakScreen';
+import { WaitingGame } from './WaitingGame';
 
 export function ParticipantApp({ game }: { game: GameSocketState }) {
   const { snapshot } = game;
   if (!snapshot) return null;
 
   const { me, phase } = snapshot;
+
+  const waitingGame = me ? (
+    <WaitingGame participants={snapshot.participants} meId={me.id} />
+  ) : null;
 
   const renderPhaseContent = () => {
     // Allow registration/recovery in ANY phase (late arrivals)
@@ -57,7 +62,9 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             title="El jurado está revisando los votos…"
             message="En unos instantes comenzará la gran premiación en vivo."
             icon="sparkles"
-          />
+          >
+            {waitingGame}
+          </SuspenseScreen>
         );
 
       case 'FINAL.PRESENTACION':
@@ -69,6 +76,7 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             current={snapshot.current}
             round={snapshot.round}
             onCastVote={game.castVote}
+            waiting={waitingGame}
           />
         );
 
@@ -79,7 +87,9 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             title="Los votos están sellados…"
             message="Prepárate. El ganador se revelará en cualquier momento."
             icon="lock"
-          />
+          >
+            {waitingGame}
+          </SuspenseScreen>
         );
 
       case 'FINAL.DESEMPATE':

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import type { PublicParticipant } from '../../../../shared/types';
 import { CartelHeader, PhotoFill } from '../ui/GalaUI';
+import { WaitingGame } from './WaitingGame';
 
 export function LobbyScreen({
   participants,
@@ -23,6 +24,8 @@ export function LobbyScreen({
           </span>
         }
       />
+
+      <WaitingGame participants={participants} meId={meId} />
 
       {count === 0 ? (
         <p className="py-8 text-center text-base text-sand">Esperando a los primeros invitados…</p>

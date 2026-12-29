@@ -1,4 +1,4 @@
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { ADMIN_COOKIE, PARTICIPANT_COOKIE, PARTICIPANT_COOKIE_MS } from '../shared/constants';
 import { BotManager } from './bots';
 import type { AppConfig } from './config';
+import { toChantMp3 } from './audio';
 import { EngineError, GameEngine } from './engine';
 import { attachRealtime, type RealtimeHandle } from './realtime';
 
@@ -56,7 +57,7 @@ function errorPayload(err: unknown): { status: number; body: { error: string; me
     anyErr?.code === 'FST_REQ_PARTS_LIMIT' ||
     anyErr?.code === 'FST_REQ_FIELDS_LIMIT'
   ) {
-    return { status: 413, body: { error: 'FILE_TOO_LARGE', message: 'La foto es demasiado grande.' } };
+    return { status: 413, body: { error: 'FILE_TOO_LARGE', message: 'El archivo es demasiado grande.' } };
   }
   if (anyErr?.code === 'FST_INVALID_MULTIPART_CONTENT_TYPE') {
     return {
@@ -86,7 +87,8 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
       fieldNameSize: 100,
       fieldSize: 1024 * 1024,
       fields: 10,
-      fileSize: 8 * 1024 * 1024,
+      // Los videos del cántico pesan bastante; la foto se valida aparte.
+      fileSize: 80 * 1024 * 1024,
       files: 3,
       parts: 14,
     },
@@ -135,6 +137,13 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     const name = fields.name ?? '';
     const age = Number(fields.age);
     try {
+      if (audio) {
+        audio = {
+          buffer: await toChantMp3(audio.buffer),
+          mimeType: 'audio/mpeg',
+          filename: 'cantico.mp3',
+        };
+      }
       const result = engine.registerParticipant({
         name,
         age,
@@ -182,8 +191,26 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     if (!info) {
       return reply.code(404).send({ error: 'NOT_FOUND', message: 'Audio no encontrado.' });
     }
+    const { size } = statSync(info.absolutePath);
     reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    reply.header('Accept-Ranges', 'bytes');
     reply.type(info.contentType);
+
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (range && (range[1] || range[2])) {
+      // "bytes=-500" pide los últimos 500 bytes.
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start > end || start >= size) {
+        return reply.code(416).header('Content-Range', `bytes */${size}`).send();
+      }
+      reply.code(206);
+      reply.header('Content-Range', `bytes ${start}-${end}/${size}`);
+      reply.header('Content-Length', end - start + 1);
+      return reply.send(createReadStream(info.absolutePath, { start, end }));
+    }
+
+    reply.header('Content-Length', size);
     return reply.send(createReadStream(info.absolutePath));
   });
 

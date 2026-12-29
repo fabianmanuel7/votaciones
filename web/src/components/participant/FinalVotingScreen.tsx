@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import type { Ack, PublicCurrent, PublicParticipant } from '../../../../shared/types';
 import {
@@ -11,6 +11,8 @@ import { CheckIcon, ClockIcon } from '../ui/Icons';
 
 interface FinalVotingScreenProps {
   current?: PublicCurrent;
+  /** Juego para quien ya votó o no vota en esta categoría. */
+  waiting?: ReactNode;
   round: number;
   onCastVote: (
     categoryId: string,
@@ -19,7 +21,7 @@ interface FinalVotingScreenProps {
   ) => Promise<Ack<{ version: number; already?: boolean }>>;
 }
 
-export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScreenProps) {
+export function FinalVotingScreen({ current, round, onCastVote, waiting }: FinalVotingScreenProps) {
   const [selected, setSelected] = useState<PublicParticipant | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +60,7 @@ export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScr
           <p className="max-w-xs text-base leading-relaxed text-sand">
             En unos instantes se cerrará la votación y podrás ver el resultado junto a todos.
           </p>
+          {waiting}
         </div>
       </motion.div>
     );
@@ -88,7 +91,10 @@ export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScr
     const isMine = hasVoted ? myChoiceId === finalist.id : selected?.id === finalist.id;
     const content = (
       <>
-        <span className="relative w-[32%] max-w-[128px] shrink-0 self-stretch">
+        {/* Con dos finalistas las filas son altas: la foto se ensancha para no cortar la cara. */}
+        <span
+          className={`relative shrink-0 self-stretch ${current.finalists.length <= 2 ? 'w-1/2' : 'w-[32%] max-w-[128px]'}`}
+        >
           <PhotoFill src={finalist.photo || finalist.thumb} name={finalist.name} />
         </span>
         <span className="min-w-0 flex-1 self-center py-2 pl-4">
@@ -154,9 +160,12 @@ export function FinalVotingScreen({ current, round, onCastVote }: FinalVotingScr
       <div className="shrink-0 space-y-1.5 px-1 pt-1 safe-bottom">
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {hasVoted ? (
-          <p className="py-2 text-center text-sm font-bold text-sand">
-            Esperando a que los demás terminen de votar.
-          </p>
+          <>
+            <p className="py-1 text-center text-sm font-bold text-sand">
+              Esperando a que los demás terminen de votar.
+            </p>
+            {waiting}
+          </>
         ) : (
           <>
             <p className="text-center text-xs font-bold text-sand">

@@ -117,6 +117,11 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
       buffer: VALID_PNG_BUFFER,
     });
 
+    // Recorte: acercar y confirmar
+    await pPage.getByLabel('Acercar').fill('1.5');
+    await assertNoHorizontalOverflow(pPage, 'Registro recorte 360px');
+    await pPage.getByRole('button', { name: 'Usar esta foto' }).click();
+
     await expect(pPage.getByAltText('Vista previa de tu foto')).toBeVisible();
     await expect(pPage.getByRole('button', { name: 'Repetir foto' })).toBeVisible();
     await assertNoHorizontalOverflow(pPage, 'Registro foto 360px');
@@ -199,6 +204,19 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     ).toBeVisible();
     await assertNoHorizontalOverflow(pPage, 'Encuesta completada 360px');
 
+    // El juego de espera se abre, responde y se cierra
+    await pPage.getByRole('button', { name: /Quién es/ }).click();
+    const game = pPage.getByRole('dialog', { name: '¿Quién es?' });
+    await expect(game).toBeVisible();
+    await game.getByRole('button', { name: /Invitado/ }).first().click();
+    await assertNoHorizontalOverflow(pPage, 'Juego de espera 360px');
+    await game.getByRole('button', { name: 'Cerrar el juego' }).click();
+
+    // En la encuesta no aparece uno mismo (se comprueba al editar respuestas)
+    await pPage.getByRole('button', { name: 'Editar respuestas' }).click();
+    await pPage.getByRole('button', { name: /Alma de la fiesta/ }).click();
+    await expect(pPage.getByTestId('candidatos').getByRole('button')).toHaveCount(6);
+
     // Espera a que los bots terminen la encuesta para tener finalistas en las 3 categorías
     await expect(aPage.getByText('7 / 7 completados')).toBeVisible({ timeout: 20_000 });
 
@@ -280,7 +298,7 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await expect(pPage.getByText('Tus toques')).toBeVisible();
 
     // Espera el final de la ventana de 10 s y confirma que los resultados están ocultos (?) antes de revelar
-    await expect(aPage.getByText(/finished|resolved/)).toBeVisible({ timeout: 22_000 });
+    await expect(aPage.getByText(/· (Terminada|Resuelta)/)).toBeVisible({ timeout: 22_000 });
     await expect(pPage.getByText('Resultado oculto').first()).toBeVisible();
 
     const revealBtn = aPage.getByRole('button', { name: 'Revelar ganador' });
@@ -347,6 +365,8 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
 
     // Galería final
     await expect(pPage.getByRole('heading', { name: 'Galería de ganadores' })).toBeVisible();
+    await pPage.getByRole('button', { name: 'Crear imagen de recuerdo' }).click();
+    await expect(pPage.getByAltText('Cartel de ganadores')).toBeVisible();
     await expect(pPage.getByText('Alma de la fiesta')).toBeVisible();
     await expect(pPage.getByText('Futura estrella viral')).toBeVisible();
     await expect(pPage.getByText('Las mejores historias')).toBeVisible();

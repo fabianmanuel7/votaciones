@@ -1,4 +1,5 @@
 import { buildApp } from './app';
+import { isChantConverterAvailable } from './audio';
 import { defaultAdminPin, loadConfig } from './config';
 
 async function main(): Promise<void> {
@@ -34,6 +35,9 @@ async function main(): Promise<void> {
       ? '  MODO              : PRUEBA (base separada data/pruebas)'
       : '  MODO              : EVENTO REAL',
   ];
+  if (!isChantConverterAvailable()) {
+    lines.push('  AVISO             : falta ffmpeg (corre "npm install" con internet) para los cánticos');
+  }
   if (!config.quiet) console.log(lines.join('\n'));
   if (!config.quiet) {
     console.log(

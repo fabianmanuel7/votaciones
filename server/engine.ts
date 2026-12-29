@@ -549,16 +549,47 @@ export class GameEngine extends EventEmitter {
     return rows;
   }
 
-  private getTapsByTeam(categoryId: string, round: number, attempt: number): Record<string, number> {
+  /**
+   * Toques y base de cada equipo. La base son quienes votaron por ese finalista.
+   * Quien se unió sin haber votado por un empatado solo cuenta si sube el
+   * promedio, para que nadie pueda entrar al equipo rival a hundirlo.
+   */
+  private getTiebreakTally(
+    categoryId: string,
+    round: number,
+    tb: TiebreakState,
+  ): { taps: Record<string, number>; base: Record<string, number> } {
+    const voters = new Set(this.getTiebreakVoterIds(categoryId, round, tb));
     const rows = this.db
       .prepare(
-        `SELECT team_id AS teamId, SUM(taps) AS taps
+        `SELECT voter_id AS voterId, team_id AS teamId, taps
          FROM tiebreak_score
-         WHERE category_id = ? AND round = ? AND attempt = ?
-         GROUP BY team_id`,
+         WHERE category_id = ? AND round = ? AND attempt = ?`,
       )
-      .all(categoryId, round, attempt) as Array<{ teamId: string; taps: number }>;
-    return Object.fromEntries(rows.map((r) => [r.teamId, r.taps]));
+      .all(categoryId, round, tb.attempt) as Array<{ voterId: string; teamId: string; taps: number }>;
+
+    const taps: Record<string, number> = {};
+    const base: Record<string, number> = { ...tb.baseCounts };
+    for (const row of rows) {
+      if (voters.has(row.voterId)) taps[row.teamId] = (taps[row.teamId] ?? 0) + row.taps;
+    }
+    const joiners = rows.filter((row) => !voters.has(row.voterId)).sort((a, b) => b.taps - a.taps);
+    for (const row of joiners) {
+      const teamTaps = taps[row.teamId] ?? 0;
+      const teamBase = base[row.teamId] ?? 0;
+      if (row.taps > 0 && (teamBase === 0 || row.taps * teamBase > teamTaps)) {
+        taps[row.teamId] = teamTaps + row.taps;
+        base[row.teamId] = teamBase + 1;
+      }
+    }
+    return { taps, base };
+  }
+
+  private getTiebreakVoterIds(categoryId: string, round: number, tb: TiebreakState): string[] {
+    const contenders = new Set(tb.contenders);
+    return this.getActiveVotes(categoryId, round)
+      .filter((vote) => contenders.has(vote.choiceId))
+      .map((vote) => vote.voterId);
   }
 
   private getRevealedTiebreakTeams(
@@ -1349,6 +1380,9 @@ export class GameEngine extends EventEmitter {
     if (new Set(picks).size !== 3) {
       throw new EngineError('INVALID_PICKS', 'Las tres personas deben ser distintas.');
     }
+    if (picks.includes(voterId)) {
+      throw new EngineError('INVALID_PICKS', 'En la encuesta no puedes elegirte a ti.');
+    }
     for (const pickedId of picks) {
       const picked = this.getActiveParticipant(pickedId);
       if (!picked) throw new EngineError('INVALID_PICKS', 'Uno de los nominados ya no está disponible.');
@@ -1463,6 +1497,10 @@ export class GameEngine extends EventEmitter {
     if (!tb.contenders.includes(input.finalistId)) {
       throw new EngineError('INVALID_TEAM', 'Ese finalista no está en el desempate.', 400);
     }
+    const category = this.getCategory(state.category_id);
+    if (!category || !this.isEligibleVoter(category, participant)) {
+      throw new EngineError('NOT_ELIGIBLE', 'Esta vez te toca mirar.', 403);
+    }
     const existing = tb.teams[participantId];
     if (existing) {
       if (existing === input.finalistId) {
@@ -1472,11 +1510,7 @@ export class GameEngine extends EventEmitter {
     }
 
     const teams: Record<string, string> = { ...tb.teams, [participantId]: input.finalistId };
-    const baseCounts: Record<string, number> = { ...(tb.baseCounts ?? {}) };
-    if (tb.status === 'countdown' || tb.status === 'active') {
-      baseCounts[input.finalistId] = (baseCounts[input.finalistId] ?? 0) + 1;
-    }
-    data.tiebreak = { ...tb, teams, baseCounts };
+    data.tiebreak = { ...tb, teams };
 
     const info = this.transact(() => {
       this.log(`participant:${participantId}`, 'tiebreak:join_team', {
@@ -1599,8 +1633,8 @@ export class GameEngine extends EventEmitter {
     }
     let result: TiebreakResult | undefined = tb.result;
     if (!result || status === 'active' || status === 'countdown') {
-      const taps = this.getTapsByTeam(state.category_id, state.round, tb.attempt);
-      result = computeTiebreakResult(tb.contenders, tb.baseCounts, taps);
+      const tally = this.getTiebreakTally(state.category_id, state.round, tb);
+      result = computeTiebreakResult(tb.contenders, tally.base, tally.taps);
     }
     return {
       categoryId: state.category_id,
@@ -1716,8 +1750,8 @@ export class GameEngine extends EventEmitter {
         return;
       }
     }
-    const taps = this.getTapsByTeam(state.category_id, state.round, tb.attempt);
-    const result = computeTiebreakResult(tb.contenders, tb.baseCounts, taps);
+    const tally = this.getTiebreakTally(state.category_id, state.round, tb);
+    const result = computeTiebreakResult(tb.contenders, tally.base, tally.taps);
     tb.status = 'finished';
     tb.result = result;
     delete tb.rouletteEndsAt;
@@ -1845,16 +1879,26 @@ export class GameEngine extends EventEmitter {
     const prevPhase = state.phase;
     this.assertPhase(['LOBBY'], prevPhase);
     const active = this.getActiveParticipants();
-    if (active.length < 3) {
+    if (active.length < 4) {
       throw new EngineError(
         'NOT_ENOUGH_PARTICIPANTS',
-        'Se necesitan al menos 3 participantes activos para nominar a 3 personas distintas.',
+        'Se necesitan al menos 4 participantes activos: cada quien nomina a otras 3 personas.',
         409,
       );
     }
     const enabled = this.getEnabledCategories();
     if (enabled.length === 0) {
       throw new EngineError('NO_CATEGORIES', 'Activa al menos una categoría antes de empezar.', 409);
+    }
+    const tooSmall = enabled.find(
+      (category) => active.filter((p) => this.isEligibleNominee(category, p)).length < 4,
+    );
+    if (tooSmall) {
+      throw new EngineError(
+        'NOT_ENOUGH_PARTICIPANTS',
+        `La categoría "${tooSmall.name}" necesita al menos 4 personas que se puedan nominar.`,
+        409,
+      );
     }
     const data: StateData = { surveyStartedAt: this.now() };
     const info = this.transact(() => {
@@ -2015,11 +2059,16 @@ export class GameEngine extends EventEmitter {
     return { version: info.version };
   }
 
-  private computeBaseCounts(tb: TiebreakState): Record<string, number> {
+  private computeBaseCounts(
+    categoryId: string,
+    round: number,
+    tb: TiebreakState,
+  ): Record<string, number> {
+    const voters = new Set(this.getTiebreakVoterIds(categoryId, round, tb));
     const base: Record<string, number> = {};
     for (const contender of tb.contenders) base[contender] = 0;
     for (const [voterId, teamId] of Object.entries(tb.teams)) {
-      if (!(teamId in base)) continue;
+      if (!(teamId in base) || !voters.has(voterId)) continue;
       const voter = this.getActiveParticipant(voterId);
       if (!voter) continue;
       if (voter.is_bot === 1 || this.connectedIds.has(voterId)) base[teamId] += 1;
@@ -2040,7 +2089,7 @@ export class GameEngine extends EventEmitter {
     const now = this.now();
     const startAt = now + this.config.timing.countdownMs;
     const endAt = startAt + this.config.timing.tapWindowMs;
-    const baseCounts = this.computeBaseCounts(tb);
+    const baseCounts = this.computeBaseCounts(state.category_id, state.round, tb);
     const next: TiebreakState = {
       ...tb,
       status: 'countdown',
@@ -2093,7 +2142,7 @@ export class GameEngine extends EventEmitter {
       launchAt: now,
       startAt,
       endAt,
-      baseCounts: this.computeBaseCounts(tb),
+      baseCounts: this.computeBaseCounts(state.category_id, state.round, tb),
     };
     delete next.result;
     delete next.resolvedBy;
@@ -2911,6 +2960,7 @@ export class GameEngine extends EventEmitter {
   ): PublicTiebreak | undefined {
     if (state.phase !== 'FINAL.DESEMPATE' || !data.tiebreak) return undefined;
     const tb = data.tiebreak;
+    const category = state.category_id ? this.getCategory(state.category_id) : undefined;
     const finalistMap = new Map(
       this.getActiveFinalists(state.category_id ?? '').map((f) => [f.id, f]),
     );
@@ -2943,6 +2993,7 @@ export class GameEngine extends EventEmitter {
       teams: tb.contenders.map((finalistId) => ({ finalistId })),
       rosters,
       myTeamId: meRow ? tb.teams[meRow.id] ?? null : null,
+      canJoin: Boolean(category && meRow && this.isEligibleVoter(category, meRow)),
       ...(typeof tb.launchAt === 'number' ? { launchAt: tb.launchAt } : {}),
       ...(typeof tb.startAt === 'number' ? { startAt: tb.startAt } : {}),
       ...(typeof tb.endAt === 'number' ? { endAt: tb.endAt } : {}),
@@ -3103,7 +3154,9 @@ export class GameEngine extends EventEmitter {
     if (!bot || bot.is_bot !== 1) return null;
     const category = this.getCategory(categoryId);
     if (!category || category.enabled !== 1) return null;
-    const candidates = this.getActiveParticipants().filter((p) => this.isEligibleNominee(category, p));
+    const candidates = this.getActiveParticipants().filter(
+      (p) => p.id !== botId && this.isEligibleNominee(category, p),
+    );
     if (candidates.length < 3) return null;
     const shuffled = shuffle(candidates, this.rng);
     return [shuffled[0].id, shuffled[1].id, shuffled[2].id];
