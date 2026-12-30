@@ -20,4 +20,6 @@ if (rootEl) {
       <App />
     </StrictMode>,
   );
+  // La pantalla de carga de index.html ya cumplió.
+  document.getElementById('carga')?.remove();
 }

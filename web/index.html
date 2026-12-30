@@ -7,9 +7,32 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <title>Premiación en la Finca</title>
+    <style>
+      html { background: #000; }
+      #carga { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 14px; padding: 24px; background: #000;
+        color: #fff; font: 15px/1.4 system-ui, sans-serif; text-align: center; }
+      #carga h1 { margin: 0; padding: 10px 16px; background: #ffe600; color: #000;
+        font-size: 24px; transform: rotate(-2deg); }
+      #carga .pista { width: min(280px, 80vw); height: 10px; background: #262626; }
+      #carga-barra { width: 0; height: 100%; background: #ffe600; transition: width .2s; }
+      #carga p { margin: 0; max-width: 30ch; color: #d2d2d2; }
+      #carga-ayuda[hidden] { display: none; }
+      #carga button { margin-top: 10px; min-height: 44px; padding: 0 20px; border: 1px solid #fff6;
+        background: #1a1a1a; color: #fff; font: inherit; font-weight: 700; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="carga">
+      <h1>Premiación en la Finca</h1>
+      <div class="pista"><div id="carga-barra"></div></div>
+      <p id="carga-texto" role="status">Cargando la gala…</p>
+      <div id="carga-ayuda" hidden>
+        <p>La señal está lenta. No cierres esta pantalla: sigue intentando sola.</p>
+        <button type="button" id="carga-reintentar">Empezar de nuevo</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
