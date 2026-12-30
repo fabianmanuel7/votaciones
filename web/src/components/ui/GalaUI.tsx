@@ -264,6 +264,27 @@ export function CategoryDescriptionButton({
   );
 }
 
+/** Sticker «Más info →» que señala el botón «?» de al lado. */
+export function CategoryInfoHint({ className = '' }: { className?: string }) {
+  return (
+    <span className={`cat-info-hint ${className}`} aria-hidden="true">
+      <span className="cat-info-hint__label">Más info</span>
+      <svg
+        viewBox="0 0 36 26"
+        className="cat-info-hint__arrow"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M2 17 C 10 8, 20 7, 31 12" />
+        <path d="M24 4 L 33.5 12.5 L 23 21" />
+      </svg>
+    </span>
+  );
+}
+
 /** Encabezado de las pantallas a pantalla completa: título grande y franja de color. */
 export function CartelHeader({
   title,
@@ -297,11 +318,14 @@ export function CartelHeader({
             {title}
           </h1>
           {hasDescription && description && (
-            <CategoryDescriptionButton
-              name={description.name}
-              description={description.description}
-              className="mt-0.5"
-            />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <CategoryInfoHint />
+              <CategoryDescriptionButton
+                name={description.name}
+                description={description.description}
+                className="mt-0.5"
+              />
+            </div>
           )}
         </div>
       </div>

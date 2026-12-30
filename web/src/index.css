@@ -452,6 +452,63 @@
   font-size: 1.2rem;
 }
 
+/* Sticker «Más info →» que apunta al botón «?». */
+.cat-info-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.05rem;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: right center;
+  animation: cat-hint-nudge 1.7s ease-in-out infinite;
+}
+
+.cat-info-hint__label {
+  position: relative;
+  display: inline-block;
+  padding: 0.2rem 0.4rem 0.24rem;
+  background-color: #ffe600;
+  color: #000000;
+  border: 2px solid #000000;
+  box-shadow: 2px 2px 0 #ff2e88;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-3deg);
+}
+
+.cat-info-hint__label::after {
+  content: '';
+  position: absolute;
+  left: 0.28rem;
+  right: 0.22rem;
+  bottom: -0.42rem;
+  height: 3px;
+  background-color: #00c2ff;
+  transform: rotate(-2deg);
+}
+
+.cat-info-hint__arrow {
+  width: 1.9rem;
+  height: 1.4rem;
+  flex-shrink: 0;
+  color: #00c2ff;
+  filter: drop-shadow(1px 1px 0 #000000);
+}
+
+@keyframes cat-hint-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(0.22rem);
+  }
+}
+
 .safe-top {
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
