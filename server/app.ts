@@ -77,6 +77,14 @@ function errorPayload(err: unknown): { status: number; body: { error: string; me
   };
 }
 
+function cacheControlFor(file: string): string {
+  // Llevan el hash en el nombre: nunca cambian.
+  if (file.startsWith('assets/')) return 'public, max-age=31536000, immutable';
+  if (file.startsWith('sounds/') || file.startsWith('icon.')) return 'public, max-age=604800';
+  // index.html y sw.js se revalidan siempre para que las actualizaciones lleguen.
+  return 'no-cache';
+}
+
 export async function buildApp(config: AppConfig, options: BuildAppOptions = {}): Promise<BuiltApp> {
   const engine = options.engine ?? new GameEngine(config);
   // Confía en X-Forwarded-For solo desde loopback (cloudflared local), para que
@@ -284,6 +292,12 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
       prefix: '/',
       index: ['index.html'],
       cacheControl: false,
+      // `npm run build` deja copias .br y .gz junto a cada archivo de texto.
+      preCompressed: true,
+      setHeaders: (reply, filePath) => {
+        const relative = path.relative(config.distDir, filePath).replace(/\\/g, '/');
+        reply.header('Cache-Control', cacheControlFor(relative));
+      },
     });
     staticEnabled = true;
   }

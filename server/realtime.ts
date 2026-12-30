@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
@@ -27,6 +27,8 @@ interface SocketData {
   participantId: string | null;
   isAdmin: boolean;
   tapSeq: { key: string; seq: number } | null;
+  /** Huella del último estado enviado, para no repetir lo que el celular ya tiene. */
+  lastSent: string | null;
 }
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
@@ -209,8 +211,12 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
   >(app.server, {
     serveClient: false,
     pingInterval: 10000,
-    pingTimeout: 7000,
+    // Con señal floja un margen corto corta la conexión y obliga a reenviar todo.
+    pingTimeout: 15000,
     maxHttpBufferSize: 1_000_000,
+    // Los estados son JSON muy repetitivo: comprimidos (y con el contexto
+    // compartido entre mensajes) pesan una fracción.
+    perMessageDeflate: { threshold: 512 },
   });
 
   /** Cuántos sockets autenticados tiene cada participante. */
@@ -223,10 +229,28 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
       isAdmin: socket.data.isAdmin,
     });
 
+  /** Envía el estado solo si cambió algo que ese celular pueda ver. */
+  const sendSnapshot = (socket: AppSocket): void => {
+    const snapshot = snapshotFor(socket);
+    // La hora cambia siempre; la versión solo la usa el panel para sus comandos.
+    const fingerprint = createHash('sha1')
+      .update(
+        JSON.stringify({
+          ...snapshot,
+          serverTime: 0,
+          version: socket.data.isAdmin ? snapshot.version : 0,
+        }),
+      )
+      .digest('base64');
+    if (socket.data.lastSent === fingerprint) return;
+    socket.data.lastSent = fingerprint;
+    socket.emit('state:snapshot', snapshot);
+  };
+
   const broadcastSnapshots = (): void => {
     for (const socket of io.sockets.sockets.values()) {
       if (!socket.data) continue;
-      socket.emit('state:snapshot', snapshotFor(socket));
+      sendSnapshot(socket);
     }
   };
 
@@ -333,7 +357,11 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
             }
           : progress;
     for (const socket of io.sockets.sockets.values()) {
-      socket.emit('tiebreak:progress', socket.data?.isAdmin ? progress : publicProgress);
+      const payload = socket.data?.isAdmin ? progress : publicProgress;
+      // Durante la batalla solo importa el dato más reciente: si la señal va
+      // atrasada es mejor descartar los viejos que encolarlos.
+      if (progress.status === 'active') socket.volatile.emit('tiebreak:progress', payload);
+      else socket.emit('tiebreak:progress', payload);
     }
   };
 
@@ -343,7 +371,7 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
   engine.on('progress', onProgress);
 
   io.on('connection', (socket) => {
-    socket.data = { participantId: null, isAdmin: false, tapSeq: null };
+    socket.data = { participantId: null, isAdmin: false, tapSeq: null, lastSent: null };
 
     socket.on('session:hello', (payload, ack) => {
       const parsed = helloSchema.safeParse(payload ?? {});
@@ -360,7 +388,7 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
       const isAdmin = engine.isAdminToken(adminToken);
       const presenceChanged = applySession(socket, participant?.id ?? null, isAdmin);
       if (presenceChanged) broadcastSnapshots();
-      else socket.emit('state:snapshot', snapshotFor(socket));
+      else sendSnapshot(socket);
       if (typeof ack === 'function') ack({ ok: true, version: engine.getVersion() });
     });
 
@@ -541,7 +569,8 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
         participantPhoto: participant.thumb || participant.photo,
         sentAt: now,
       };
-      io.emit('reaction:show', reaction);
+      // Una reacción atrasada ya no sirve: se descarta en vez de encolarse.
+      io.volatile.emit('reaction:show', reaction);
       if (typeof ack === 'function') ack({ ok: true, id: reaction.id });
     });
 
