@@ -16,6 +16,7 @@ import {
   InlineAlert,
   SecondaryButton,
 } from '../ui/GalaUI';
+import { Twinkles } from '../ui/Vanity';
 import {
   CameraIcon,
   ChevronLeftIcon,
@@ -491,9 +492,12 @@ export function RegistrationFlow({
         >
           <div className="text-center">
             <div className="burst -mx-3.5 -mt-6 flex items-center justify-center px-6 py-10 sm:mx-0">
-              <h1 className="font-display w-full -rotate-2 bg-gold px-4 py-4 text-[clamp(44px,15vw,64px)] leading-[1.02] text-black shadow-[12px_12px_0_#000]">
-                Premiación en la Finca
-              </h1>
+              <Twinkles />
+              <div className="sway w-full">
+                <h1 className="font-display w-full -rotate-2 bg-gold px-4 py-4 text-[clamp(44px,15vw,64px)] leading-[1.02] text-black shadow-[12px_12px_0_#000]">
+                  Premiación en la Finca
+                </h1>
+              </div>
             </div>
 
             <p className="mx-auto mt-5 max-w-xs text-[15px] leading-relaxed text-sand">

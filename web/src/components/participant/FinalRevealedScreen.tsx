@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
 import { WINNER_METHOD_LABELS } from '../../../../shared/constants';
@@ -6,6 +6,7 @@ import type { PublicCurrent, PublicParticipant, PublicRevealed } from '../../../
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { CategoryName } from '../ui/CategoryName';
 import { Avatar, CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
+import { LiveEllipsis, Twinkles } from '../ui/Vanity';
 import { CrownIcon, StopIcon, TrophyIcon, VolumeIcon } from '../ui/Icons';
 
 // El sonido automático sale del panel de administración (el portátil con parlante):
@@ -218,9 +219,10 @@ export function FinalRevealedScreen({
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="burst flex flex-1 flex-col items-center justify-center px-4"
+        className="burst burst--fast flex flex-1 flex-col items-center justify-center px-4"
       >
-        <div className="w-full max-w-md bg-black px-5 py-10 text-center space-y-5 shadow-[12px_12px_0_#ffe600]">
+        <Twinkles />
+        <div className="relative w-full max-w-md bg-black px-5 py-10 text-center space-y-5 shadow-[12px_12px_0_#ffe600]">
           <motion.div
             animate={{ scale: [0.95, 1.12, 0.95] }}
             transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }}
@@ -235,8 +237,11 @@ export function FinalRevealedScreen({
           <p className="text-base font-bold text-sand">
             {current ? <CategoryName name={current.name} /> : 'Resultado final'}
           </p>
-          <h1 className="font-display text-5xl leading-[1.05]">
-            {tb ? 'Abriendo resultados…' : 'Y el ganador es…'}
+          <h1
+            aria-label={tb ? 'Abriendo resultados…' : 'Y el ganador es…'}
+            className="font-display text-5xl leading-[1.05]"
+          >
+            <LiveEllipsis text={tb ? 'Abriendo resultados…' : 'Y el ganador es…'} />
           </h1>
         </div>
       </motion.div>
@@ -272,31 +277,52 @@ export function FinalRevealedScreen({
         animate={{ opacity: 1, scale: 1 }}
         transition={{ type: 'spring', stiffness: 260, damping: 20 }}
       >
-        <div className="burst flex items-center justify-center gap-5 overflow-hidden px-4 py-7">
+        <div className="burst flex items-center justify-center gap-5 px-4 pb-7 pt-12">
+          <Twinkles />
           {revealed.winners.map((winner, idx) => (
-            <div
+            // La foto cae como un sello, luego llega la corona y queda meciéndose.
+            <motion.div
               key={winner.id}
-              className={`bg-white p-[9px] shadow-[12px_12px_0_#000] ${
-                isMultiple ? 'w-[42%]' : 'w-[70%] max-w-[300px]'
-              } ${idx % 2 ? 'rotate-2' : '-rotate-2'}`}
+              initial={{ scale: 1.7, opacity: 0, rotate: idx % 2 ? -12 : 12 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 220, damping: 14, delay: idx * 0.15 }}
+              className={isMultiple ? 'w-[42%]' : 'w-[70%] max-w-[300px]'}
             >
-              <span className="relative block aspect-square">
-                <PhotoFill src={winner.photo || winner.thumb} name={winner.name} />
-              </span>
-            </div>
+              <div className="sway relative" style={{ '--delay': `${idx * -1.1}s` } as CSSProperties}>
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ y: -70, opacity: 0, rotate: -30 }}
+                  animate={{ y: 0, opacity: 1, rotate: -10 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 11, delay: 0.45 + idx * 0.15 }}
+                  className="absolute -top-9 left-1/2 z-10 -ml-7 text-gold drop-shadow-[3px_3px_0_#000]"
+                >
+                  <CrownIcon className="h-14 w-14 fill-current" />
+                </motion.span>
+                <div
+                  className={`bg-white p-[9px] shadow-[12px_12px_0_#000] ${idx % 2 ? 'rotate-2' : '-rotate-2'}`}
+                >
+                  <span className="relative block aspect-square">
+                    <PhotoFill src={winner.photo || winner.thumb} name={winner.name} />
+                  </span>
+                </div>
+              </div>
+            </motion.div>
           ))}
         </div>
 
         <div className="space-y-3 bg-gold px-3 py-3 text-center text-black">
           {revealed.winners.map((winner) => (
             <div key={winner.id} className="space-y-1">
-              <p
+              <motion.p
+                initial={{ scale: 0.3, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 12, delay: 0.3 }}
                 className={`font-display leading-[1.05] break-words ${
                   isMultiple ? 'text-4xl' : 'text-[clamp(44px,16vw,72px)]'
                 }`}
               >
                 {winner.name}
-              </p>
+              </motion.p>
               <VictoryChantPlayer winner={winner} />
             </div>
           ))}

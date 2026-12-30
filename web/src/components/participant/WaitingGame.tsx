@@ -169,7 +169,7 @@ export function WaitingGame({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`font-display flex min-h-[56px] w-full items-center justify-center bg-cyan px-3 text-center text-xl text-black ${className}`}
+        className={`shine font-display flex min-h-[56px] w-full items-center justify-center bg-cyan px-3 py-2 text-center text-xl text-black ${className}`}
       >
         Jugar «¿Quién es?» mientras esperas
       </button>

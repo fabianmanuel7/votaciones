@@ -61,7 +61,7 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
           left="Votación en curso"
         />
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center safe-bottom">
-          <ClockIcon className="h-20 w-20 text-gold" />
+          <ClockIcon className="sway h-20 w-20 text-gold" />
           <h2 className="font-display text-5xl leading-[1.05]">Esta vez te toca esperar</h2>
           <p className="max-w-xs text-base leading-relaxed text-sand">
             En unos instantes se cerrará la votación y podrás ver el resultado junto a todos.
@@ -159,7 +159,16 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
         description={{ name: current.name, description: current.description }}
         tone={hasVoted ? 'yellow' : 'cyan'}
         left={hasVoted ? 'Participantes de esta categoría' : 'Vota por una sola persona'}
-        right={hasVoted ? 'En espera' : 'Votación en vivo'}
+        right={
+          hasVoted ? (
+            'En espera'
+          ) : (
+            <>
+              <span className="live-dot" aria-hidden="true" />
+              Votación en vivo
+            </>
+          )
+        }
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-1">{rows}</div>
@@ -184,7 +193,7 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
               onClick={() => {
                 void handleConfirmVote();
               }}
-              className="btn-pink min-h-[60px] w-full px-3 !text-2xl break-words disabled:bg-velvet disabled:text-sand"
+              className="btn-pink shine min-h-[60px] w-full px-3 !text-2xl break-words disabled:bg-velvet disabled:text-sand"
             >
               {busy
                 ? 'Enviando…'

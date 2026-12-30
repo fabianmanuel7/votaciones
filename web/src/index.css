@@ -145,9 +145,192 @@
   background: #ff2e88;
 }
 
-/* Rayos de la revelación */
+/* Rayos que giran detrás del contenido. Se rota una capa aparte (solo transform)
+   para que el celular no tenga que repintar el degradado en cada cuadro. */
 .burst {
-  background: repeating-conic-gradient(from 0deg at 50% 50%, #00c2ff 0deg 7.5deg, #ff2e88 7.5deg 15deg);
+  position: relative;
+  overflow: hidden;
+  /* `clip` no deja que la pantalla se encoja y corte la tarjeta en celulares bajitos. */
+  overflow: clip;
+  isolation: isolate;
+  background: #00c2ff;
+}
+
+.burst::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  margin: -75vmax 0 0 -75vmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#00c2ff 0deg 7.5deg, #ff2e88 7.5deg 15deg);
+  animation: burst-spin var(--burst-turn, 36s) linear infinite;
+  will-change: transform;
+}
+
+/* Redoble antes de anunciar al ganador. */
+.burst--fast {
+  --burst-turn: 9s;
+}
+
+@keyframes burst-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Detalles que mantienen viva la pantalla. Los botones no se mueven de sitio:
+   solo les pasa un brillo, para que no sea difícil tocarlos. */
+.twinkle {
+  position: absolute;
+  pointer-events: none;
+  width: var(--size, 28px);
+  height: var(--size, 28px);
+  background: var(--tone, #ffffff);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: twinkle 2.4s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+  opacity: 0;
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    transform: scale(0.2) rotate(0deg);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1) rotate(90deg);
+    opacity: 1;
+  }
+}
+
+.bounce-dot {
+  display: inline-block;
+  animation: bounce-dot 1.2s ease-in-out infinite;
+}
+
+@keyframes bounce-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-0.28em);
+  }
+}
+
+/* Candado que forcejea de vez en cuando. */
+.rattle {
+  animation: rattle 2.6s ease-in-out infinite;
+}
+
+@keyframes rattle {
+  0%,
+  72%,
+  100% {
+    transform: rotate(0deg);
+  }
+  76%,
+  84%,
+  92% {
+    transform: rotate(-12deg);
+  }
+  80%,
+  88%,
+  96% {
+    transform: rotate(12deg);
+  }
+}
+
+.sway {
+  animation: sway 3.2s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+
+/* En la sala, cada tanto alguien «saluda» con un saltito. */
+.hop {
+  animation: hop 7s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes hop {
+  0%,
+  10%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  3% {
+    transform: translateY(-9px) rotate(-4deg);
+  }
+  6% {
+    transform: translateY(0) rotate(3deg);
+  }
+  8% {
+    transform: translateY(-3px) rotate(0deg);
+  }
+}
+
+.shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.shine::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.45);
+  transform: translateX(-160%) skewX(-20deg);
+  animation: shine 2.8s ease-in-out infinite;
+}
+
+.shine:disabled::after {
+  display: none;
+}
+
+@keyframes shine {
+  0%,
+  55% {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  90%,
+  100% {
+    transform: translateX(440%) skewX(-20deg);
+  }
+}
+
+.live-dot {
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  margin-right: 0.45em;
+  border-radius: 9999px;
+  background: #e5003c;
+  animation: live-dot 1.1s ease-in-out infinite;
+}
+
+@keyframes live-dot {
+  50% {
+    transform: scale(0.55);
+    opacity: 0.45;
+  }
 }
 
 @keyframes tap-fall {
