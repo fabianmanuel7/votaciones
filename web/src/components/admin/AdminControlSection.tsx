@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  MAX_FINALISTS,
   PHASE_DESCRIPTIONS,
   PHASE_LABELS,
   TIEBREAK_RESOLUTION_LABELS,
@@ -38,6 +37,7 @@ import {
   PlayIcon,
   PlusIcon,
   ShuffleIcon,
+  SparklesIcon,
   TrashIcon,
   UndoIcon,
   UsersIcon,
@@ -56,6 +56,7 @@ export type AdminCommandDraft =
   | { type: 'phase:start_survey' }
   | { type: 'phase:close_survey' }
   | { type: 'phase:start_awards' }
+  | { type: 'final:reveal_next_finalist' }
   | { type: 'final:open_voting' }
   | { type: 'final:close_voting' }
   | { type: 'final:reveal' }
@@ -239,7 +240,30 @@ export function AdminControlSection({
         );
 
       case 'FINAL.PRESENTACION': {
-        const singleFinalist = currentCategory?.finalists.length === 1;
+        const totalFinalists = currentCategory?.finalists.length ?? 0;
+        const revealedFinalists =
+          snapshot.current?.finalists.length ?? 0;
+        const pendingReveal = Math.max(0, totalFinalists - revealedFinalists);
+        if (pendingReveal > 0) {
+          return (
+            <div className="space-y-2">
+              <GoldButton
+                size="lg"
+                fullWidth
+                disabled={busy}
+                onClick={() => void onCommand({ type: 'final:reveal_next_finalist' })}
+              >
+                <SparklesIcon className="h-5 w-5" />
+                Revelar finalista {revealedFinalists + 1} de {totalFinalists}
+              </GoldButton>
+              <p className="text-center text-xs text-sand">
+                Los participantes ya ven {revealedFinalists} de {totalFinalists}. Pulsa para mostrar
+                el siguiente; cuando estén todos podrás abrir la votación.
+              </p>
+            </div>
+          );
+        }
+        const singleFinalist = totalFinalists === 1;
         return (
           <div className="space-y-2">
             <GoldButton
@@ -251,9 +275,13 @@ export function AdminControlSection({
               <PlayIcon className="h-5 w-5" />
               {singleFinalist ? 'Declarar ganador directo' : 'Abrir votación'}
             </GoldButton>
-            {singleFinalist && (
+            {singleFinalist ? (
               <p className="text-center text-xs text-sand">
                 Esta categoría tiene un solo finalista; al continuar se revelará directamente.
+              </p>
+            ) : (
+              <p className="text-center text-xs text-sand">
+                Todos los finalistas ya son visibles en los celulares.
               </p>
             )}
           </div>
@@ -975,8 +1003,10 @@ function FinalistsEditorModal({
     setIds((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const maxFinalists = category.finalistsCount;
+
   const add = (id: string) => {
-    if (ids.length >= MAX_FINALISTS || ids.includes(id)) return;
+    if (ids.length >= maxFinalists || ids.includes(id)) return;
     setIds((prev) => [...prev, id]);
   };
 
@@ -984,7 +1014,8 @@ function FinalistsEditorModal({
     <Modal open title={`Finalistas: ${category.name}`} onClose={onClose} maxWidth="max-w-lg">
       <div className="space-y-4">
         <p className="text-xs text-sand">
-          Máximo {MAX_FINALISTS} finalistas. Orden y selección manual sin mostrar puntajes.
+          Máximo {maxFinalists} finalistas (según la categoría). Orden y selección manual sin
+          mostrar puntajes.
         </p>
 
         <div className="space-y-2">
@@ -1042,7 +1073,7 @@ function FinalistsEditorModal({
 
         <div className="space-y-2 border-t border-gold/20 pt-3">
           <p className="text-xs font-bold uppercase tracking-[0.1em] text-sand">
-            Agregar participante activo ({ids.length}/{MAX_FINALISTS})
+            Agregar participante activo ({ids.length}/{maxFinalists})
           </p>
           <input
             type="search"
@@ -1056,7 +1087,7 @@ function FinalistsEditorModal({
               <button
                 key={p.id}
                 type="button"
-                disabled={ids.length >= MAX_FINALISTS}
+                disabled={ids.length >= maxFinalists}
                 onClick={() => add(p.id)}
                 className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-white/10 bg-obsidian/55 px-3 py-1.5 text-left hover:border-gold/45 disabled:opacity-40"
               >

@@ -39,8 +39,8 @@ export function sameTallyKey(a: SurveyTally, b: SurveyTally): boolean {
  * Reglas de finalistas:
  * 1. Ordenar por puntos, luego cantidad de top 1 y luego de top 2.
  * 2. Tomar los primeros `finalistsCount` con al menos 1 punto.
- * 3. Si hay empate en el corte, incluir a todos los empatados hasta un máximo de 8.
- * 4. Si aun así sobran, sortear entre los empatados para llenar los cupos restantes.
+ * 3. Si hay empate en el corte, sortear entre los empatados para llenar los cupos restantes.
+ * 4. Nunca se supera `finalistsCount` (tope absoluto 8).
  */
 export function computeFinalists(
   tallies: readonly SurveyTally[],
@@ -69,7 +69,7 @@ export function computeFinalists(
     }
   }
 
-  const slots = Math.max(0, MAX_FINALISTS - better.length);
+  const slots = Math.max(0, baseCount - better.length);
   const orderedTied = shuffle(tied, rng);
   const takenTied = orderedTied.slice(0, Math.min(tied.length, slots));
   const drawn = takenTied.length < tied.length;

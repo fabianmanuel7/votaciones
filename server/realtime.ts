@@ -112,6 +112,7 @@ const adminCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('phase:start_survey'), ...cmdBase }),
   z.object({ type: z.literal('phase:close_survey'), ...cmdBase }),
   z.object({ type: z.literal('phase:start_awards'), ...cmdBase }),
+  z.object({ type: z.literal('final:reveal_next_finalist'), ...cmdBase }),
   z.object({ type: z.literal('final:open_voting'), ...cmdBase }),
   z.object({ type: z.literal('final:close_voting'), ...cmdBase }),
   z.object({ type: z.literal('final:reveal'), ...cmdBase }),

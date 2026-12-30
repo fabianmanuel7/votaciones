@@ -403,11 +403,20 @@ describe('flujo completo: encuesta, final, desempate y revelación', () => {
     expect(engine.getPhase()).toBe('FINAL.PRESENTACION');
     const presAna = participantSnapshot(engine, ana.id);
     const presAdmin = participantSnapshot(engine, elena.id);
-    // boleta en orden aleatorio, igual para todos
-    expect(presAna.current?.finalists.map((f) => f.id)).toEqual(
-      presAdmin.current?.finalists.map((f) => f.id),
+    // Al entrar a presentación todavía no se revela ningún finalista.
+    expect(presAna.current?.finalists).toHaveLength(0);
+    expect(presAna.current?.finalistsTotal).toBe(2);
+    // El admin los revela de uno en uno, en el mismo orden para todos.
+    admin(engine, { type: 'final:reveal_next_finalist' });
+    expect(participantSnapshot(engine, ana.id).current?.finalists).toHaveLength(1);
+    admin(engine, { type: 'final:reveal_next_finalist' });
+    const revealedAna = participantSnapshot(engine, ana.id);
+    const revealedAdmin = participantSnapshot(engine, elena.id);
+    expect(revealedAna.current?.finalists.map((f) => f.id)).toEqual(
+      revealedAdmin.current?.finalists.map((f) => f.id),
     );
-    expect(presAna.current?.finalists).toHaveLength(2);
+    expect(revealedAna.current?.finalists).toHaveLength(2);
+    expectEngineError(() => admin(engine, { type: 'final:reveal_next_finalist' }), 'ALL_FINALISTS_REVEALED');
 
     admin(engine, { type: 'final:open_voting' });
     expect(engine.getPhase()).toBe('FINAL.VOTANDO');
@@ -789,10 +798,12 @@ describe('retrocesos, archivo de votos y reapertura', () => {
     engine.submitSurvey(diego.id, { categoryId: 'cat-todos', picks: [carla.id, beto.id, ana.id] });
     admin(engine, { type: 'phase:close_survey' });
     expect(engine.getPhase()).toBe('REVISION');
-    // Tras el cambio, Ana (11 pts, 2 top1) y el empate Beto/Carla (11 pts, 1 top1, 2 top2)
-    // en el corte: se incluye a ambos empatados => 3 finalistas.
-    const recalculated = adminSnapshot(engine).categories[0].finalists.map((f) => f.name).sort();
-    expect(recalculated).toEqual(['Ana', 'Beto', 'Carla']);
+    // Tras el cambio, Ana lidera y hay empate Beto/Carla en el corte por el segundo cupo:
+    // se sortea uno de los dos y nunca se superan los 2 finalistas configurados.
+    const recalculated = adminSnapshot(engine).categories[0].finalists.map((f) => f.name);
+    expect(recalculated).toHaveLength(2);
+    expect(recalculated).toContain('Ana');
+    expect(recalculated.filter((n) => n === 'Beto' || n === 'Carla')).toHaveLength(1);
 
     // Ajustar finalistas a mano
     admin(engine, { type: 'finalists:set', categoryId: 'cat-todos', participantIds: [ana.id, beto.id] });
@@ -1047,7 +1058,7 @@ describe('persistencia tras reinicio', () => {
     expect(engine2.getVersion()).toBe(version);
     expect(engine2.getPhase()).toBe('FINAL.PRESENTACION');
     expect(engine2.authenticateParticipantToken(ana.token)?.name).toBe('Ana');
-    expect(participantSnapshot(engine2, ana.id).current?.finalists.length).toBeGreaterThanOrEqual(1);
+    expect(participantSnapshot(engine2, ana.id).current?.finalistsTotal).toBeGreaterThanOrEqual(1);
     const adminAfter = adminSnapshot(engine2);
     expect(adminAfter.participants).toHaveLength(4);
   });

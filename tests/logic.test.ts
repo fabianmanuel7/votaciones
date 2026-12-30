@@ -37,23 +37,25 @@ describe('computeFinalists', () => {
     expect(result.map((r) => r.participantId)).toEqual(['a', 'b']);
   });
 
-  it('incluye a todos los empatados en el corte si caben hasta el máximo de 8', () => {
+  it('respeta finalistsCount y sortea si hay empate en el corte', () => {
     const tallies = [
       ...Array.from({ length: 5 }, (_, i) => tally(`top-${i}`, 50 - i * 5, 5 - i, 1)),
       tally('tie-1', 10, 1, 1),
       tally('tie-2', 10, 1, 1),
       tally('tie-3', 10, 1, 1),
     ];
-    // Con finalistsCount 6: 5 mejores + 3 empatados = 8, caben todos.
+    // Con finalistsCount 6: 5 mejores + 1 de los 3 empatados (nunca 8).
     const result = computeFinalists(tallies, 6, mulberry32(2));
-    expect(result).toHaveLength(8);
-    expect(result.map((r) => r.participantId)).toEqual(
-      expect.arrayContaining(['tie-1', 'tie-2', 'tie-3']),
-    );
-    expect(result.filter((r) => r.source === 'puntos')).toHaveLength(8);
+    expect(result).toHaveLength(6);
+    for (let i = 0; i < 5; i += 1) {
+      expect(result.map((r) => r.participantId)).toContain(`top-${i}`);
+    }
+    const drawn = result.filter((r) => r.participantId.startsWith('tie-'));
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].source).toBe('sorteo');
   });
 
-  it('si los empatados en el corte superan el máximo de 8, sortea los cupos restantes', () => {
+  it('si los empatados en el corte superan los cupos, sortea solo los cupos restantes', () => {
     const tallies = [
       tally('clear-1', 50, 5),
       tally('clear-2', 45, 4),
@@ -66,14 +68,14 @@ describe('computeFinalists', () => {
       tally('tie-4', 10, 1, 1),
     ];
     const result = computeFinalists(tallies, 6, mulberry32(99));
-    expect(result).toHaveLength(8);
+    expect(result).toHaveLength(6);
     const picked = result.map((r) => r.participantId);
     for (const id of ['clear-1', 'clear-2', 'clear-3', 'clear-4', 'clear-5']) {
       expect(picked).toContain(id);
     }
-    const drawn = picked.filter((id) => id.startsWith('tie-'));
-    expect(drawn).toHaveLength(3);
-    expect(result.filter((r) => r.participantId.startsWith('tie-')).every((r) => r.source === 'sorteo')).toBe(true);
+    const drawn = result.filter((r) => r.participantId.startsWith('tie-'));
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].source).toBe('sorteo');
   });
 
   it('respeta el máximo de 8 aunque finalistsCount sea 8', () => {
@@ -82,7 +84,7 @@ describe('computeFinalists', () => {
     expect(result).toHaveLength(8);
   });
 
-  it('con finalistsCount 6 y solo dos empatados en el corte, incluye ambos (7 finalistas)', () => {
+  it('con finalistsCount 6 y dos empatados en el corte, toma solo uno (6 finalistas)', () => {
     const tallies = [
       tally('a', 50),
       tally('b', 45),
@@ -93,21 +95,23 @@ describe('computeFinalists', () => {
       tally('t2', 10),
     ];
     const result = computeFinalists(tallies, 6, mulberry32(3));
-    expect(result).toHaveLength(7);
-    expect(result.map((r) => r.participantId)).toEqual(
-      expect.arrayContaining(['t1', 't2']),
-    );
-    expect(result.every((r) => r.source === 'puntos')).toBe(true);
+    expect(result).toHaveLength(6);
+    const tied = result.filter((r) => r.participantId.startsWith('t'));
+    expect(tied).toHaveLength(1);
+    expect(tied[0].source).toBe('sorteo');
+    expect(result.filter((r) => !r.participantId.startsWith('t')).every((r) => r.source === 'puntos')).toBe(true);
   });
 
-  it('un empate en el primer puesto también se incluye aunque supere finalistsCount', () => {
+  it('un empate en el primer puesto con finalistsCount 1 se resuelve por sorteo', () => {
     const tallies = [
       tally('a', 20, 4),
       tally('b', 20, 4),
       tally('c', 15, 3),
     ];
     const result = computeFinalists(tallies, 1, mulberry32(4));
-    expect(result.map((r) => r.participantId)).toEqual(['a', 'b']);
+    expect(result).toHaveLength(1);
+    expect(['a', 'b']).toContain(result[0].participantId);
+    expect(result[0].source).toBe('sorteo');
   });
 
   it('sin puntos no hay finalistas', () => {

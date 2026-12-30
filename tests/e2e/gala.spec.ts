@@ -256,6 +256,12 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
   });
 
   test('4. Final 1 (todos): votación, confirmación, desempate forzado y revelación', async () => {
+    // El admin revela a los finalistas uno por uno antes de abrir la votación.
+    for (let i = 0; i < 8; i += 1) {
+      const revealBtn = aPage.getByRole('button', { name: /Revelar finalista/ });
+      if ((await revealBtn.count()) === 0) break;
+      await revealBtn.click();
+    }
     await aPage.getByRole('button', { name: 'Abrir votación' }).click();
     await expect(pPage.getByText('Votación en vivo')).toBeVisible();
     await assertNoHorizontalOverflow(pPage, 'Votación 360px');

@@ -149,6 +149,8 @@ interface StateData {
   votingOpenedAt?: number;
   votingClosedAt?: number;
   presentationStartedAt?: number;
+  /** Cuántos finalistas se han mostrado ya en FINAL.PRESENTACION (de uno en uno). */
+  revealedFinalistsCount?: number;
   tiebreak?: TiebreakState;
 }
 
@@ -1822,6 +1824,8 @@ export class GameEngine extends EventEmitter {
         return this.cmdCloseSurvey();
       case 'phase:start_awards':
         return this.cmdStartAwards();
+      case 'final:reveal_next_finalist':
+        return this.cmdRevealNextFinalist();
       case 'final:open_voting':
         return this.cmdOpenVoting();
       case 'final:close_voting':
@@ -1957,8 +1961,42 @@ export class GameEngine extends EventEmitter {
     const ordered = shuffle(finalists, this.rng);
     return {
       presentationStartedAt: this.now(),
+      revealedFinalistsCount: 0,
       currentBallot: { categoryId, round, ids: ordered },
     };
+  }
+
+  private cmdRevealNextFinalist(): { version: number } {
+    const state = this.getState();
+    this.assertPhase(['FINAL.PRESENTACION'], state.phase);
+    if (!state.category_id) throw new EngineError('INVALID_STATE', 'No hay categoría actual.', 409);
+    const categoryId = state.category_id;
+    const data = parseData(state.data);
+    const finalists = this.getBallotOrderedFinalists(categoryId, state.round, data);
+    if (finalists.length === 0) {
+      throw new EngineError('NO_FINALISTS', 'Esta categoría no tiene finalistas.', 409);
+    }
+    const revealed = Math.max(0, Math.min(finalists.length, data.revealedFinalistsCount ?? 0));
+    if (revealed >= finalists.length) {
+      throw new EngineError('ALL_FINALISTS_REVEALED', 'Ya se mostraron todos los finalistas.', 409);
+    }
+    data.revealedFinalistsCount = revealed + 1;
+    const info = this.transact(() => {
+      this.log('admin', 'final:reveal_next_finalist', {
+        categoryId,
+        revealed: revealed + 1,
+        total: finalists.length,
+      });
+      return this.commitState(
+        state.phase,
+        categoryId,
+        state.round,
+        data,
+        'final:reveal_next_finalist',
+      );
+    });
+    this.afterCommit(info);
+    return { version: info.version };
   }
 
   private cmdStartAwards(): { version: number } {
@@ -2580,8 +2618,11 @@ export class GameEngine extends EventEmitter {
     if (!Array.isArray(participantIds)) {
       throw new EngineError('INVALID_FINALISTS', 'Lista de finalistas inválida.');
     }
-    if (participantIds.length > MAX_FINALISTS) {
-      throw new EngineError('INVALID_FINALISTS', `No puede haber más de ${MAX_FINALISTS} finalistas.`);
+    if (participantIds.length > category.finalists_count) {
+      throw new EngineError(
+        'INVALID_FINALISTS',
+        `No puede haber más de ${category.finalists_count} finalistas en esta categoría.`,
+      );
     }
     if (new Set(participantIds).size !== participantIds.length) {
       throw new EngineError('INVALID_FINALISTS', 'No se puede repetir un finalista.');
@@ -3086,6 +3127,11 @@ export class GameEngine extends EventEmitter {
         state.phase === 'FINAL.REVELADO')
     ) {
       const finalists = this.getBallotOrderedFinalists(currentCategory.id, state.round, data);
+      const revealedCount =
+        state.phase === 'FINAL.PRESENTACION'
+          ? Math.max(0, Math.min(finalists.length, data.revealedFinalistsCount ?? 0))
+          : finalists.length;
+      const visibleFinalists = finalists.slice(0, revealedCount);
       const canVote = Boolean(
         meRow && state.phase === 'FINAL.VOTANDO' && this.isEligibleVoter(currentCategory, meRow),
       );
@@ -3097,7 +3143,8 @@ export class GameEngine extends EventEmitter {
         id: currentCategory.id,
         name: currentCategory.name,
         description: currentCategory.description,
-        finalists: finalists.map((f) => this.publicParticipant(f)),
+        finalists: visibleFinalists.map((f) => this.publicParticipant(f)),
+        finalistsTotal: finalists.length,
         canVote,
         hasVoted,
         ...(myVote ? { myChoiceId: myVote.choiceId } : {}),

@@ -57,7 +57,10 @@ export interface PublicCurrent {
   id: string;
   name: string;
   description: string;
+  /** En FINAL.PRESENTACION solo incluye los finalistas ya revelados por el admin. */
   finalists: PublicParticipant[];
+  /** Total de finalistas de la categoría (para la presentación progresiva). */
+  finalistsTotal?: number;
   canVote: boolean;
   hasVoted: boolean;
   /** Solo la elección propia del participante autenticado; nunca se envía la de otros. */
@@ -281,6 +284,7 @@ export type AdminCommand =
   | { type: 'phase:start_survey'; expectedVersion: number }
   | { type: 'phase:close_survey'; expectedVersion: number }
   | { type: 'phase:start_awards'; expectedVersion: number }
+  | { type: 'final:reveal_next_finalist'; expectedVersion: number }
   | { type: 'final:open_voting'; expectedVersion: number }
   | { type: 'final:close_voting'; expectedVersion: number }
   | { type: 'final:reveal'; expectedVersion: number }
