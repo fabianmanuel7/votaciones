@@ -189,42 +189,71 @@ export function SurveyScreen({
     draft[2] !== null &&
     new Set(draft).size === 3;
 
-  const handleConfirm = async () => {
-    if (!currentCategory) return;
-    if (!isDraftComplete) {
+  const submitCurrentDraft = async (category: PublicCategory): Promise<boolean> => {
+    if (
+      draft[0] === null ||
+      draft[1] === null ||
+      draft[2] === null ||
+      new Set(draft).size !== 3
+    ) {
       setError('Elige 3 personas distintas para Top 1, Top 2 y Top 3.');
-      return;
+      return false;
     }
     const picks: SurveyPicks = [draft[0]!, draft[1]!, draft[2]!];
     setError(null);
     setBusy(true);
     try {
-      const ack = await onSubmitSurvey(currentCategory.id, picks);
+      const ack = await onSubmitSurvey(category.id, picks);
       if (!ack.ok) {
         setError(ack.message || 'No se pudo guardar tu nominación. Inténtalo de nuevo.');
-        return;
+        return false;
       }
-
-      clearSurveyDraft(me.id, currentCategory.id);
-      setJustSavedMsg(`Guardado: ${currentCategory.name}`);
-
-      // Avanza a la siguiente categoría pendiente
-      const nextSubmitted = new Set([...submittedIds, currentCategory.id]);
-      const nextAfterCurrent = categories
-        .slice(currentIndex + 1)
-        .find((c) => !nextSubmitted.has(c.id));
-      const anyPending = categories.find((c) => !nextSubmitted.has(c.id));
-
-      if (nextAfterCurrent) {
-        setSelectedCategoryId(nextAfterCurrent.id);
-      } else if (anyPending) {
-        setSelectedCategoryId(anyPending.id);
-      } else {
-        setSelectedCategoryId(null);
-      }
+      clearSurveyDraft(me.id, category.id);
+      setJustSavedMsg(`Guardado: ${category.name}`);
+      return true;
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleConfirm = async () => {
+    if (!currentCategory) return;
+    const saved = await submitCurrentDraft(currentCategory);
+    if (!saved) return;
+
+    // Avanza a la siguiente categoría pendiente
+    const nextSubmitted = new Set([...submittedIds, currentCategory.id]);
+    const nextAfterCurrent = categories
+      .slice(currentIndex + 1)
+      .find((c) => !nextSubmitted.has(c.id));
+    const anyPending = categories.find((c) => !nextSubmitted.has(c.id));
+
+    if (nextAfterCurrent) {
+      setSelectedCategoryId(nextAfterCurrent.id);
+    } else if (anyPending) {
+      setSelectedCategoryId(anyPending.id);
+    } else {
+      setSelectedCategoryId(null);
+    }
+  };
+
+  // Al cambiar de categoría con las flechas, si ya hay 3 elegidas se guardan en el servidor.
+  const handleNavigate = async (targetId: string | undefined) => {
+    if (!currentCategory || !targetId || busy) return;
+    if (isDraftComplete) {
+      const picks: SurveyPicks = [draft[0]!, draft[1]!, draft[2]!];
+      const saved = survey?.picks?.[currentCategory.id];
+      const unchanged =
+        saved !== undefined &&
+        saved[0] === picks[0] &&
+        saved[1] === picks[1] &&
+        saved[2] === picks[2];
+      if (!unchanged) {
+        const savedOk = await submitCurrentDraft(currentCategory);
+        if (!savedOk) return;
+      }
+    }
+    setSelectedCategoryId(targetId);
   };
 
   useEffect(() => {
@@ -533,7 +562,7 @@ export function SurveyScreen({
           aria-label="Categoría anterior"
           onClick={() => {
             if (currentIndex > 0) {
-              setSelectedCategoryId(categories[currentIndex - 1].id);
+              void handleNavigate(categories[currentIndex - 1].id);
             }
           }}
           className="shrink-0 px-3"
@@ -562,7 +591,7 @@ export function SurveyScreen({
           aria-label="Siguiente categoría"
           onClick={() => {
             if (currentIndex < categories.length - 1) {
-              setSelectedCategoryId(categories[currentIndex + 1].id);
+              void handleNavigate(categories[currentIndex + 1].id);
             }
           }}
           className="shrink-0 px-3"
