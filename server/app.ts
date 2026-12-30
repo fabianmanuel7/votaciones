@@ -118,6 +118,13 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     serverTime: engine.nowMs(),
   }));
 
+  // Reintentos de /api/register con la misma clave no duplican al participante.
+  const recentRegistrations = new Map<
+    string,
+    { result: { participantId: string; token: string }; at: number }
+  >();
+  const REGISTER_DEDUP_MS = 15 * 60 * 1000;
+
   app.post('/api/register', async (req, reply) => {
     const fields: Record<string, string> = {};
     let photo: Buffer | null = null;
@@ -147,6 +154,28 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
       return reply.code(status).send(body);
     }
 
+    const clientRequestId =
+      typeof fields.clientRequestId === 'string' &&
+      /^[A-Za-z0-9_-]{8,80}$/.test(fields.clientRequestId)
+        ? fields.clientRequestId
+        : null;
+    const now = engine.nowMs();
+    for (const [k, entry] of recentRegistrations) {
+      if (now - entry.at > REGISTER_DEDUP_MS) recentRegistrations.delete(k);
+    }
+    if (clientRequestId) {
+      const cached = recentRegistrations.get(clientRequestId);
+      if (cached) {
+        reply.setCookie(PARTICIPANT_COOKIE, cached.result.token, {
+          path: '/',
+          maxAge: Math.floor(PARTICIPANT_COOKIE_MS / 1000),
+          sameSite: 'lax',
+          httpOnly: false,
+        });
+        return reply.code(200).send(cached.result);
+      }
+    }
+
     const name = fields.name ?? '';
     const age = Number(fields.age);
     try {
@@ -172,6 +201,9 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         audio,
         introAudio,
       });
+      if (clientRequestId) {
+        recentRegistrations.set(clientRequestId, { result, at: engine.nowMs() });
+      }
       reply.setCookie(PARTICIPANT_COOKIE, result.token, {
         path: '/',
         maxAge: Math.floor(PARTICIPANT_COOKIE_MS / 1000),

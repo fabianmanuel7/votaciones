@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
-import { WINNER_METHOD_LABELS, type ReactionEmoji } from '../../../../shared/constants';
+import {
+  REVEAL_SUSPENSE_MS,
+  WINNER_METHOD_LABELS,
+  type ReactionEmoji,
+} from '../../../../shared/constants';
 import type { PublicCurrent, PublicParticipant, PublicRevealed } from '../../../../shared/types';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { REVEAL_SUSPENSE_MS } from '../admin/AdminChantPlayer';
 import { CategoryName } from '../ui/CategoryName';
 import { Avatar, CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
 import { useReactionPanel } from '../ui/Reactions';

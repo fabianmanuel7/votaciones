@@ -1,4 +1,5 @@
 import type { ReactionEmoji } from '../../../shared/constants';
+import { assetUrl, keepInMemory } from './precarga';
 
 export const REACTION_SOUND_FILES: Record<ReactionEmoji, string> = {
   '😂': '/sounds/laugh.mp3',
@@ -19,7 +20,7 @@ function getTemplate(url: string): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
   let el = audioCache.get(url);
   if (!el) {
-    el = new Audio(url);
+    el = new Audio(assetUrl(url));
     el.preload = 'auto';
     audioCache.set(url, el);
   }
@@ -30,7 +31,8 @@ function getTemplate(url: string): HTMLAudioElement | null {
 export function unlockReactionAudio(): void {
   if (unlocked || typeof window === 'undefined') return;
   unlocked = true;
-  // Precarga los efectos de reacción sin molestar al usuario.
+  // Precarga los efectos de reacción en memoria para sonar al instante y sin red.
+  void keepInMemory(Object.values(REACTION_SOUND_FILES));
   for (const url of Object.values(REACTION_SOUND_FILES)) {
     const el = getTemplate(url);
     if (el) {

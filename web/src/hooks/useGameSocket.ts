@@ -64,7 +64,7 @@ export interface GameSocketState {
   forceReconnect: () => void;
 }
 
-const ACK_TIMEOUT_MS = 10000;
+const ACK_TIMEOUT_MS = 18000;
 const CLOCK_PING_SAMPLES = 5;
 const CLOCK_RESYNC_INTERVAL_MS = 30000;
 
@@ -251,7 +251,7 @@ export function useGameSocket(): GameSocketState {
         (sock, done) => {
           sock.emit(CLIENT_EVENTS.tiebreakTaps, payload, done);
         },
-        4000,
+        6000,
       );
     },
     [],
@@ -318,10 +318,10 @@ export function useGameSocket(): GameSocketState {
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
-      reconnectionDelay: 400,
-      reconnectionDelayMax: 2500,
+      reconnectionDelay: 600,
+      reconnectionDelayMax: 4000,
       randomizationFactor: 0.3,
-      timeout: 8000,
+      timeout: 20000,
       transports: ['websocket', 'polling'],
     });
     socketRef.current = socket;

@@ -38,6 +38,8 @@ export async function registerParticipant(params: {
   thumbBlob: Blob;
   audio?: { blob: Blob; filename: string } | null;
   introAudio?: { blob: Blob; filename: string } | null;
+  clientRequestId?: string;
+  onProgress?: (percent: number) => void;
 }): Promise<RegisterResponse> {
   const form = new FormData();
   form.append('name', params.name.trim());
@@ -50,52 +52,81 @@ export async function registerParticipant(params: {
   if (params.introAudio) {
     form.append('introAudio', params.introAudio.blob, params.introAudio.filename);
   }
-
-  let res: Response;
-  try {
-    res = await fetch('/api/register', {
-      method: 'POST',
-      body: form,
-    });
-  } catch {
-    throw new ApiError({
-      status: 0,
-      code: 'NETWORK_ERROR',
-      message: 'No hay conexión con el servidor. Revisa el WiFi e inténtalo de nuevo.',
-    });
+  if (params.clientRequestId) {
+    form.append('clientRequestId', params.clientRequestId);
   }
 
-  if (!res.ok) {
-    const body = await parseErrorBody(res);
-    if (res.status === 409 || body.code === 'NAME_TAKEN') {
+  const raw = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/register');
+    xhr.timeout = 120_000;
+    if (params.onProgress && xhr.upload) {
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          params.onProgress?.(Math.min(99, Math.round((ev.loaded * 100) / ev.total)));
+        }
+      };
+    }
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText ?? '' });
+    xhr.onerror = () =>
+      reject(
+        new ApiError({
+          status: 0,
+          code: 'NETWORK_ERROR',
+          message: 'No hay conexión con el servidor. Revisa tu señal e inténtalo de nuevo.',
+        }),
+      );
+    xhr.ontimeout = () =>
+      reject(
+        new ApiError({
+          status: 0,
+          code: 'TIMEOUT',
+          message: 'La subida tardó demasiado. Inténtalo de nuevo (no se duplicará tu registro).',
+        }),
+      );
+    xhr.send(form);
+  });
+
+  if (raw.status < 200 || raw.status >= 300) {
+    let code = `HTTP_${raw.status}`;
+    let message = '';
+    try {
+      const data = JSON.parse(raw.text) as { error?: string; code?: string; message?: string };
+      code = data.error || data.code || code;
+      message = data.message || '';
+    } catch {
+      // respuesta sin JSON
+    }
+    if (raw.status === 409 || code === 'NAME_TAKEN') {
       throw new ApiError({
-        status: res.status,
+        status: raw.status,
         code: 'NAME_TAKEN',
         message: 'Ese nombre ya está en uso. Agrega tu apellido o un apodo para diferenciarte.',
       });
     }
-    if (res.status === 429) {
+    if (raw.status === 429) {
       throw new ApiError({
-        status: res.status,
+        status: raw.status,
         code: 'RATE_LIMITED',
         message: 'Se enviaron muchos intentos seguidos. Espera unos segundos e inténtalo otra vez.',
       });
     }
-    if (res.status === 400) {
+    if (raw.status === 400) {
       throw new ApiError({
-        status: res.status,
-        code: body.code || 'BAD_REQUEST',
-        message: body.message || 'Revisa tu nombre, edad y foto antes de continuar.',
+        status: raw.status,
+        code: code || 'BAD_REQUEST',
+        message: message || 'Revisa tu nombre, edad y foto antes de continuar.',
       });
     }
     throw new ApiError({
-      status: res.status,
-      code: body.code,
-      message: body.message || 'No se pudo completar el registro. Inténtalo de nuevo.',
+      status: raw.status,
+      code,
+      message: message || 'No se pudo completar el registro. Inténtalo de nuevo.',
     });
   }
 
-  return (await res.json()) as RegisterResponse;
+  params.onProgress?.(100);
+  return JSON.parse(raw.text) as RegisterResponse;
 }
 
 export async function adminLogin(pin: string): Promise<AdminLoginResponse> {

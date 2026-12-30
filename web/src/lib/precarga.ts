@@ -69,6 +69,8 @@ async function loadAll(
 export interface PhotoProgress {
   done: number;
   total: number;
+  /** Las miniaturas de la lista actual ya están (o no había ninguna). */
+  ready: boolean;
 }
 
 /**
@@ -80,7 +82,7 @@ export function usePhotoPreload(
   people: PublicParticipant[] | undefined,
   full: boolean,
 ): PhotoProgress {
-  const [progress, setProgress] = useState<PhotoProgress>({ done: 0, total: 0 });
+  const [progress, setProgress] = useState({ done: 0, total: 0, key: '' });
   const thumbs = (people ?? []).map((p) => p.thumb).filter(Boolean);
   const photos = full ? (people ?? []).map((p) => p.photo).filter(Boolean) : [];
   const key = `${thumbs.join('|')}#${photos.join('|')}`;
@@ -91,7 +93,7 @@ export function usePhotoPreload(
     let cancelled = false;
     const { thumbs, photos } = listsRef.current;
     let done = thumbs.filter((u) => loadedImages.has(u)).length;
-    setProgress({ done, total: thumbs.length });
+    setProgress({ done, total: thumbs.length, key });
     void (async () => {
       await loadAll(
         thumbs.filter((u) => !loadedImages.has(u)),
@@ -99,7 +101,7 @@ export function usePhotoPreload(
         () => cancelled,
         () => {
           done += 1;
-          setProgress({ done, total: thumbs.length });
+          setProgress({ done, total: thumbs.length, key });
         },
       );
       // Las grandes van de a dos para no atrasar lo que está pasando en vivo.
@@ -110,5 +112,9 @@ export function usePhotoPreload(
     };
   }, [key]);
 
-  return progress;
+  return {
+    done: progress.done,
+    total: progress.total,
+    ready: progress.key === key && progress.done >= progress.total,
+  };
 }

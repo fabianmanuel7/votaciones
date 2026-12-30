@@ -90,6 +90,10 @@ function extensionForMime(mime: string): string {
   return 'webm';
 }
 
+function makeClientRequestId(): string {
+  return `reg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
+
 interface RegistrationFlowProps {
   participants: PublicParticipant[];
   isLateJoin: boolean;
@@ -133,7 +137,9 @@ export function RegistrationFlow({
   const [supportsMic] = useState<boolean>(() => canRecordInBrowser());
 
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const clientRequestIdRef = useRef<string>(makeClientRequestId());
 
   const [search, setSearch] = useState('');
   const [recoverBusyId, setRecoverBusyId] = useState<string | null>(null);
@@ -317,9 +323,14 @@ export function RegistrationFlow({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       const mimeType = pickAudioMimeType();
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
+      let recorder: MediaRecorder;
+      try {
+        recorder = mimeType
+          ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 64_000 })
+          : new MediaRecorder(stream, { audioBitsPerSecond: 64_000 });
+      } catch {
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      }
       recorderRef.current = recorder;
       recordChunksRef.current = [];
 
@@ -432,6 +443,7 @@ export function RegistrationFlow({
 
     setError(null);
     setSubmitting(true);
+    setUploadProgress(0);
     try {
       const res = await registerParticipant({
         name: cleanName,
@@ -440,6 +452,8 @@ export function RegistrationFlow({
         thumbBlob: photo.thumbBlob,
         audio: skipAudio || !audio ? null : { blob: audio.blob, filename: audio.filename },
         introAudio: introAudio ? { blob: introAudio.blob, filename: introAudio.filename } : null,
+        clientRequestId: clientRequestIdRef.current,
+        onProgress: setUploadProgress,
       });
       setParticipantToken(res.token);
       const ack = await onSendHello();
@@ -450,11 +464,13 @@ export function RegistrationFlow({
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'NAME_TAKEN') {
+        clientRequestIdRef.current = makeClientRequestId();
         setStep('name');
         setError(err.message);
       } else if (err instanceof Error) {
         // Si falló un audio, se quitan para poder entrar sin él.
         if (err instanceof ApiError && err.code === 'INVALID_AUDIO') {
+          clientRequestIdRef.current = makeClientRequestId();
           replaceAudio('intro', null);
           replaceAudio('chant', null);
         }
@@ -464,6 +480,7 @@ export function RegistrationFlow({
       }
     } finally {
       setSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
@@ -1000,6 +1017,22 @@ export function RegistrationFlow({
                 </div>
 
                 <div className="space-y-2.5">
+                  {submitting && uploadProgress !== null && (
+                    <div className="space-y-1">
+                      <div className="h-2 w-full overflow-hidden bg-white/12">
+                        <div
+                          className="h-full bg-gold transition-all duration-150"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+                      <p className="text-center text-xs font-semibold text-sand tabular-nums">
+                        {uploadProgress < 100
+                          ? `Subiendo registro… ${uploadProgress}%`
+                          : 'Procesando en el servidor…'}
+                      </p>
+                    </div>
+                  )}
+
                   <GoldButton
                     size="lg"
                     fullWidth
@@ -1007,7 +1040,9 @@ export function RegistrationFlow({
                     onClick={() => void handleSubmitRegister(false)}
                   >
                     {submitting
-                      ? 'Guardando registro…'
+                      ? uploadProgress !== null && uploadProgress < 100
+                        ? `Subiendo… ${uploadProgress}%`
+                        : 'Guardando registro…'
                       : audio
                         ? 'Entrar con mi cántico'
                         : 'Entrar a la premiación'}

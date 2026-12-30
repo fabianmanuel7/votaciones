@@ -69,6 +69,8 @@ export const REACTION_LABELS: Record<ReactionEmoji, string> = {
 };
 export const REACTION_DURATION_MS = 1150;
 export const REACTION_COOLDOWN_MS = 350;
+/** Duración del suspenso antes de mostrar al ganador (redoble → tatán). */
+export const REVEAL_SUSPENSE_MS = 2200;
 
 export const PARTICIPANT_COOKIE = 'vot_token';
 export const ADMIN_COOKIE = 'vot_admin';

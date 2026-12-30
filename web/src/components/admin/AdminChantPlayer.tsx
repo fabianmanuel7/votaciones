@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { REVEAL_SUSPENSE_MS } from '../../../../shared/constants';
 import type { PublicParticipant, Snapshot } from '../../../../shared/types';
+import { assetUrl, keepInMemory } from '../../lib/precarga';
 import { DRUMROLL_SOUND_URL, TADA_SOUND_URL } from '../../lib/reactionSound';
 import { SecondaryButton } from '../ui/GalaUI';
 import { StopIcon, VolumeIcon } from '../ui/Icons';
-
-/** Duración del suspenso (debe coincidir con FinalRevealedScreen). */
-export const REVEAL_SUSPENSE_MS = 2200;
 
 type Stage = 'idle' | 'intro' | 'drumroll' | 'tada' | 'chant';
 
@@ -65,7 +64,7 @@ export function AdminChantPlayer({ snapshot }: { snapshot: Snapshot }) {
     if (!el) return Promise.resolve(false);
     setStage(nextStage);
     setLabel(nextLabel);
-    el.src = url;
+    el.src = assetUrl(url);
     el.currentTime = 0;
     return el.play().then(
       () => {
@@ -95,6 +94,19 @@ export function AdminChantPlayer({ snapshot }: { snapshot: Snapshot }) {
 
   const playRef = useRef({ playUrl, playWinnerChant, stopAll });
   playRef.current = { playUrl, playWinnerChant, stopAll };
+
+  // Precarga en memoria los efectos del admin y los audios grabados por participantes.
+  const audioPreloadKey = snapshot.participants
+    .map((p) => `${p.introAudio ?? ''},${p.victoryAudio ?? ''}`)
+    .join('|');
+  useEffect(() => {
+    const urls = [DRUMROLL_SOUND_URL, TADA_SOUND_URL];
+    for (const p of snapshot.participants) {
+      if (p.introAudio) urls.push(p.introAudio);
+      if (p.victoryAudio) urls.push(p.victoryAudio);
+    }
+    void keepInMemory(urls);
+  }, [audioPreloadKey]);
 
   // Redoble de tambores -> tatán -> cántico de victoria en FINAL.REVELADO
   useEffect(() => {
