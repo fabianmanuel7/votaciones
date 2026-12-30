@@ -194,6 +194,26 @@ export function openDatabase(config: AppConfig, options: { fileMustExist?: boole
     db.exec("ALTER TABLE category ADD COLUMN description TEXT NOT NULL DEFAULT ''");
   }
 
+  // Limpieza segura: bases viejas podían guardar más finalistas que el cupo configurado.
+  const overLimitFinalists = db
+    .prepare(
+      `SELECT f.category_id AS categoryId, f.participant_id AS participantId
+       FROM finalist f
+       JOIN category c ON c.id = f.category_id
+       WHERE f.position > c.finalists_count`,
+    )
+    .all() as Array<{ categoryId: string; participantId: string }>;
+  if (overLimitFinalists.length > 0) {
+    const deleteFinalist = db.prepare(
+      'DELETE FROM finalist WHERE category_id = ? AND participant_id = ?',
+    );
+    db.transaction(() => {
+      for (const row of overLimitFinalists) {
+        deleteFinalist.run(row.categoryId, row.participantId);
+      }
+    })();
+  }
+
   const categoryCount = (db.prepare('SELECT COUNT(*) AS n FROM category').get() as { n: number }).n;
   if (categoryCount === 0) {
     insertSeedCategories(db, config);
