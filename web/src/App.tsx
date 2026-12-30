@@ -8,6 +8,7 @@ import {
   GalaCard,
   SecondaryButton,
 } from './components/ui/GalaUI';
+import { ReactionOverlay } from './components/ui/ReactionOverlay';
 import { TrophyIcon } from './components/ui/Icons';
 
 export function App() {
@@ -29,6 +30,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ConnectionBanner visible={game.hasConnectedOnce && !game.connected} />
+      <ReactionOverlay reactions={game.reactions} />
 
       {!game.snapshot ? (
         <div className="relative z-10 flex min-h-dvh items-center justify-center px-4 py-8">

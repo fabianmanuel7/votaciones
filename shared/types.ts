@@ -1,6 +1,7 @@
 import type {
   NomineesRule,
   Phase,
+  ReactionEmoji,
   TiebreakResolution,
   TiebreakStatus,
   VoterGroup,
@@ -132,6 +133,15 @@ export interface PublicRevealed {
     contenders?: PublicParticipant[];
     teams?: RevealedTiebreakTeam[];
   };
+}
+
+export interface ReactionEvent {
+  id: string;
+  emoji: ReactionEmoji;
+  participantId: string;
+  participantName: string;
+  participantPhoto: string;
+  sentAt: number;
 }
 
 export interface GalleryItem {

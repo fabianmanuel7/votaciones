@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { SURVEY_POINTS } from '../../../../shared/constants';
+import { SURVEY_POINTS, type ReactionEmoji } from '../../../../shared/constants';
 import type {
   Ack,
   Me,
@@ -16,6 +16,7 @@ import {
   type PartialSurveyDraft,
 } from '../../lib/storage';
 import { CategoryName } from '../ui/CategoryName';
+import { ReactionSelfButton } from '../ui/Reactions';
 import {
   CartelHeader,
   CategoryDescriptionButton,
@@ -42,6 +43,7 @@ interface SurveyScreenProps {
   participants: PublicParticipant[];
   survey?: PublicSurvey;
   onSubmitSurvey: (categoryId: string, picks: SurveyPicks) => Promise<Ack<{ version: number }>>;
+  onReact: (emoji: ReactionEmoji) => void;
 }
 
 function resolveInitialCategoryId(
@@ -68,6 +70,7 @@ export function SurveyScreen({
   participants,
   survey,
   onSubmitSurvey,
+  onReact,
 }: SurveyScreenProps) {
   const submittedIds = survey?.submittedCategoryIds ?? me.surveySubmittedCategoryIds ?? [];
   const submittedSet = useMemo(() => new Set(submittedIds), [submittedIds]);
@@ -325,6 +328,8 @@ export function SurveyScreen({
               Esperando a que el administrador cierre la encuesta.
             </p>
           </div>
+
+          <ReactionSelfButton me={me} onReact={onReact} />
 
           <WaitingGame participants={participants} meId={me.id} />
 

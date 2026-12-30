@@ -56,6 +56,20 @@ export const MAX_TAPS_PER_BATCH = 5;
 export const MAX_TIEBREAK_ATTEMPTS = 2;
 export const MAX_ACTIVE_PARTICIPANTS = 200;
 
+/** Reacciones rápidas que se lanzan en vivo durante las esperas. */
+export const REACTION_EMOJIS = ['😂', '❤️', '🔥', '👏', '😮', '🎉'] as const;
+export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
+export const REACTION_LABELS: Record<ReactionEmoji, string> = {
+  '😂': 'Risa',
+  '❤️': 'Amor',
+  '🔥': 'Fuego',
+  '👏': 'Aplausos',
+  '😮': 'Sorpresa',
+  '🎉': 'Fiesta',
+};
+export const REACTION_DURATION_MS = 1150;
+export const REACTION_COOLDOWN_MS = 350;
+
 export const PARTICIPANT_COOKIE = 'vot_token';
 export const ADMIN_COOKIE = 'vot_admin';
 export const ADMIN_SESSION_MS = 24 * 60 * 60 * 1000;

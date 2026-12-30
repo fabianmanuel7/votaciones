@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
@@ -6,6 +7,8 @@ import {
   ADMIN_COOKIE,
   NOMINEE_RULES,
   PARTICIPANT_COOKIE,
+  REACTION_COOLDOWN_MS,
+  REACTION_EMOJIS,
   VOTER_GROUPS,
 } from '../shared/constants';
 import type {
@@ -13,6 +16,7 @@ import type {
   AdminCommand,
   ClientToServerEvents,
   InterServerEvents,
+  ReactionEvent,
   ServerToClientEvents,
   Snapshot,
   TiebreakProgress,
@@ -104,6 +108,10 @@ const joinTeamSchema = z.object({
 
 const timePingSchema = z.object({
   client: z.number().finite(),
+});
+
+const reactionSchema = z.object({
+  emoji: z.enum(REACTION_EMOJIS),
 });
 
 const cmdBase = { expectedVersion: z.number().int().min(0) };
@@ -201,6 +209,7 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
 
   /** Cuántos sockets autenticados tiene cada participante. */
   const socketsByParticipant = new Map<string, Set<string>>();
+  const reactionCooldowns = new Map<string, number>();
 
   const snapshotFor = (socket: AppSocket): Snapshot =>
     engine.buildSnapshot({
@@ -481,6 +490,53 @@ export function attachRealtime(app: FastifyInstance, engine: GameEngine): Realti
         logUnexpected('tiebreak:join_team', err);
         if (typeof ack === 'function') ack(toAckError(err));
       }
+    });
+
+    socket.on('reaction:send', (payload, ack) => {
+      const parsed = reactionSchema.safeParse(payload);
+      if (!parsed.success) {
+        if (typeof ack === 'function') {
+          ack({ ok: false, code: 'INVALID_INPUT', message: 'Reacción inválida.' });
+        }
+        return;
+      }
+      const participantId = socket.data.participantId;
+      if (!participantId) {
+        if (typeof ack === 'function') {
+          ack({ ok: false, code: 'NOT_REGISTERED', message: 'Primero completa tu registro.' });
+        }
+        return;
+      }
+      const participant = engine.getReactionParticipant(participantId);
+      if (!participant) {
+        if (typeof ack === 'function') {
+          ack({ ok: false, code: 'NOT_REGISTERED', message: 'Tu sesión no es válida.' });
+        }
+        return;
+      }
+      const now = engine.nowMs();
+      const last = reactionCooldowns.get(participantId) ?? 0;
+      if (now - last < REACTION_COOLDOWN_MS) {
+        if (typeof ack === 'function') {
+          ack({
+            ok: false,
+            code: 'RATE_LIMITED',
+            message: 'Espera un momento para mandar otra reacción.',
+          });
+        }
+        return;
+      }
+      reactionCooldowns.set(participantId, now);
+      const reaction: ReactionEvent = {
+        id: randomUUID(),
+        emoji: parsed.data.emoji,
+        participantId,
+        participantName: participant.name,
+        participantPhoto: participant.thumb || participant.photo,
+        sentAt: now,
+      };
+      io.emit('reaction:show', reaction);
+      if (typeof ack === 'function') ack({ ok: true, id: reaction.id });
     });
 
     socket.on('admin:command', (payload, ack) => {

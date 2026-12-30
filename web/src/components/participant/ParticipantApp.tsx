@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
+import type { ReactionEmoji } from '../../../../shared/constants';
 import type { GameSocketState } from '../../hooks/useGameSocket';
 import { CategoryName } from '../ui/CategoryName';
 import { Avatar, BrandMark, PhaseBadge } from '../ui/GalaUI';
+import { ReactionSelfButton } from '../ui/Reactions';
 import { FinalPresentationScreen } from './FinalPresentationScreen';
 import { FinalRevealedScreen } from './FinalRevealedScreen';
 import { FinalVotingScreen } from './FinalVotingScreen';
@@ -19,8 +21,15 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
 
   const { me, phase } = snapshot;
 
-  const waitingGame = me ? (
-    <WaitingGame participants={snapshot.participants} meId={me.id} />
+  const handleReaction = (emoji: ReactionEmoji) => {
+    void game.sendReaction(emoji);
+  };
+
+  const waitingExtras = me ? (
+    <div className="w-full space-y-2">
+      <ReactionSelfButton me={me} onReact={handleReaction} />
+      <WaitingGame participants={snapshot.participants} meId={me.id} />
+    </div>
   ) : null;
 
   const renderPhaseContent = () => {
@@ -43,7 +52,13 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
 
     switch (phase) {
       case 'LOBBY':
-        return <LobbyScreen participants={snapshot.participants} meId={me.id} />;
+        return (
+          <LobbyScreen
+            participants={snapshot.participants}
+            meId={me.id}
+            onReact={handleReaction}
+          />
+        );
 
       case 'ENCUESTA':
         return (
@@ -53,6 +68,7 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             participants={snapshot.participants}
             survey={snapshot.survey}
             onSubmitSurvey={game.submitSurvey}
+            onReact={handleReaction}
           />
         );
 
@@ -64,7 +80,7 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             message="En unos instantes comenzará la gran premiación en vivo."
             icon="sparkles"
           >
-            {waitingGame}
+            {waitingExtras}
           </SuspenseScreen>
         );
 
@@ -77,7 +93,7 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             current={snapshot.current}
             round={snapshot.round}
             onCastVote={game.castVote}
-            waiting={waitingGame}
+            waiting={waitingExtras}
           />
         );
 
@@ -91,7 +107,7 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
             message="Prepárate. El ganador se revelará en cualquier momento."
             icon="lock"
           >
-            {waitingGame}
+            {waitingExtras}
           </SuspenseScreen>
         );
 

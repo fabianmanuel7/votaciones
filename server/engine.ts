@@ -284,6 +284,11 @@ export class GameEngine extends EventEmitter {
     return this.getState().phase;
   }
 
+  getReactionParticipant(participantId: string): PublicParticipant | null {
+    const row = this.getActiveParticipant(participantId);
+    return row ? this.publicParticipant(row) : null;
+  }
+
   getPhotoInfo(
     participantId: string,
     size: 'photo' | 'thumb',

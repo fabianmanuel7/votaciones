@@ -739,6 +739,36 @@
   }
 }
 
+/* Reacciones en vivo: brotan, suben y desaparecen en poco más de un segundo. */
+.reaction-pop {
+  transform: translate(-50%, -50%);
+  animation: reaction-pop 1.15s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes reaction-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.4) rotate(-10deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.22) rotate(5deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -56%) scale(1) rotate(-2deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -72%) scale(1) rotate(1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -98%) scale(0.9) rotate(0deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -747,5 +777,19 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .reaction-pop {
+    animation: reaction-hold 1.15s linear forwards !important;
+  }
+}
+
+@keyframes reaction-hold {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

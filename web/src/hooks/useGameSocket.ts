@@ -5,13 +5,16 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
 } from '../../../shared/protocol';
+import { REACTION_DURATION_MS, type ReactionEmoji } from '../../../shared/constants';
 import type {
   Ack,
   AdminCommand,
+  ReactionEvent,
   Snapshot,
   SurveyPicks,
   TiebreakProgress,
 } from '../../../shared/types';
+import { playReactionSound } from '../lib/reactionSound';
 import {
   clearParticipantToken,
   clearRecoveryName,
@@ -32,6 +35,7 @@ export interface GameSocketState {
   clockOffsetMs: number;
   kickedMessage: string | null;
   recoveryPendingName: string | null;
+  reactions: ReactionEvent[];
   clearKickedMessage: () => void;
   sendHello: (overrideAdminToken?: string | null) => Promise<Ack<{ version: number }>>;
   requestRecovery: (name: string) => Promise<Ack<{ participantId: string }>>;
@@ -56,6 +60,7 @@ export interface GameSocketState {
     finalistId: string;
   }) => Promise<Ack<{ version: number; teamId: string }>>;
   sendAdminCommand: (command: AdminCommand) => Promise<Ack<{ version: number }>>;
+  sendReaction: (emoji: ReactionEmoji) => Promise<Ack<{ id: string }>>;
   forceReconnect: () => void;
 }
 
@@ -113,6 +118,8 @@ export function useGameSocket(): GameSocketState {
   const [recoveryPendingName, setRecoveryPendingName] = useState<string | null>(() =>
     getRecoveryName(),
   );
+  const [reactions, setReactions] = useState<ReactionEvent[]>([]);
+  const reactionTimersRef = useRef<Map<string, number>>(new Map());
 
   const runClockSync = useCallback((samples = CLOCK_PING_SAMPLES) => {
     const socket = socketRef.current;
@@ -281,6 +288,20 @@ export function useGameSocket(): GameSocketState {
     [],
   );
 
+  const sendReaction = useCallback(
+    (emoji: ReactionEmoji): Promise<Ack<{ id: string }>> => {
+      return withTimeout<{ id: string }>(
+        socketRef.current,
+        connectedRef.current,
+        (sock, done) => {
+          sock.emit(CLIENT_EVENTS.reactionSend, { emoji }, done);
+        },
+        5000,
+      );
+    },
+    [],
+  );
+
   const forceReconnect = useCallback(() => {
     const socket = socketRef.current;
     if (!socket) return;
@@ -395,6 +416,16 @@ export function useGameSocket(): GameSocketState {
       );
     };
 
+    const handleReaction = (reaction: ReactionEvent) => {
+      playReactionSound(reaction.emoji);
+      setReactions((prev) => [...prev.slice(-11), reaction]);
+      const timer = window.setTimeout(() => {
+        setReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+        reactionTimersRef.current.delete(reaction.id);
+      }, REACTION_DURATION_MS);
+      reactionTimersRef.current.set(reaction.id, timer);
+    };
+
     const handleKicked = (payload: { reason: string }) => {
       clearParticipantToken();
       clearRecoveryName();
@@ -422,6 +453,7 @@ export function useGameSocket(): GameSocketState {
     socket.on(SERVER_EVENTS.tiebreakProgress, handleTiebreakProgress);
     socket.on(SERVER_EVENTS.sessionRecovered, handleRecovered);
     socket.on(SERVER_EVENTS.sessionKicked, handleKicked);
+    socket.on(SERVER_EVENTS.reactionShow, handleReaction);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -470,6 +502,11 @@ export function useGameSocket(): GameSocketState {
       socket.off(SERVER_EVENTS.tiebreakProgress, handleTiebreakProgress);
       socket.off(SERVER_EVENTS.sessionRecovered, handleRecovered);
       socket.off(SERVER_EVENTS.sessionKicked, handleKicked);
+      socket.off(SERVER_EVENTS.reactionShow, handleReaction);
+      for (const timer of reactionTimersRef.current.values()) {
+        window.clearTimeout(timer);
+      }
+      reactionTimersRef.current.clear();
       socket.disconnect();
       socketRef.current = null;
       connectedRef.current = false;
@@ -484,6 +521,7 @@ export function useGameSocket(): GameSocketState {
     clockOffsetMs,
     kickedMessage,
     recoveryPendingName,
+    reactions,
     clearKickedMessage,
     sendHello,
     requestRecovery,
@@ -493,6 +531,7 @@ export function useGameSocket(): GameSocketState {
     sendTiebreakTaps,
     joinTiebreakTeam,
     sendAdminCommand,
+    sendReaction,
     forceReconnect,
   };
 }

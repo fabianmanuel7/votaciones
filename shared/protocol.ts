@@ -1,9 +1,11 @@
+import type { ReactionEmoji } from './constants';
 import type {
   Ack,
   AdminCommand,
   HelloPayload,
   RegisterResponse,
   AdminLoginResponse,
+  ReactionEvent,
   Snapshot,
   TiebreakProgress,
 } from './types';
@@ -18,6 +20,7 @@ export const CLIENT_EVENTS = {
   tiebreakJoinTeam: 'tiebreak:join_team',
   adminCommand: 'admin:command',
   timePing: 'time:ping',
+  reactionSend: 'reaction:send',
 } as const;
 
 export const SERVER_EVENTS = {
@@ -25,6 +28,7 @@ export const SERVER_EVENTS = {
   tiebreakProgress: 'tiebreak:progress',
   sessionRecovered: 'session:recovered',
   sessionKicked: 'session:kicked',
+  reactionShow: 'reaction:show',
 } as const;
 
 export interface InterServerEvents {}
@@ -34,6 +38,7 @@ export interface ServerToClientEvents {
   'tiebreak:progress': (progress: TiebreakProgress) => void;
   'session:recovered': (payload: { participantId: string; token: string }) => void;
   'session:kicked': (payload: { reason: string }) => void;
+  'reaction:show': (reaction: ReactionEvent) => void;
 }
 
 export interface ClientToServerEvents {
@@ -66,6 +71,10 @@ export interface ClientToServerEvents {
     payload: { client: number },
     ack: (res: { client: number; server: number }) => void,
   ) => void;
+  'reaction:send': (
+    payload: { emoji: ReactionEmoji },
+    ack: (res: Ack<{ id: string }>) => void,
+  ) => void;
 }
 
 export type {
@@ -74,6 +83,7 @@ export type {
   HelloPayload,
   RegisterResponse,
   AdminLoginResponse,
+  ReactionEvent,
   Snapshot,
   TiebreakProgress,
 };
