@@ -80,11 +80,11 @@ Recomendaciones con los invitados: pedirles aceptar “seguir conectado sin inte
 
 Protegido con PIN (sesión de 24 h; cookie `vot_admin`). Tras **5 intentos fallidos** desde la misma IP se bloquea 1 minuto, y el bloqueo crece hasta 15 minutos.
 
-- **Control:** fase actual, siguiente paso, cuántos han terminado/votado y quién falta con su estado de conexión. Botones para avanzar (empezar encuesta, cerrar encuesta, iniciar premiación, abrir/cerrar votación, revelar, siguiente categoría) y para echar hacia atrás con confirmación (volver al lobby, reabrir encuesta, cancelar/reabrir votación, repetir categoría, ir a otra categoría pendiente). También permite forzar empate y operar el desempate (lanzar, repetir, sortear, ganadores compartidos).
+- **Control:** tres columnas (etapas de la noche y premios entregados; lo que ven los celulares, quién falta y el botón del siguiente paso; fila de categorías que se puede reordenar arrastrando, o adelantar con *Poner de siguiente* / *Presentar ahora*). Botones para avanzar (empezar encuesta, cerrar encuesta, iniciar premiación, abrir/cerrar votación, revelar, siguiente categoría) y para echar hacia atrás con confirmación (volver al lobby, reabrir encuesta, cancelar/reabrir votación, repetir categoría, ir a otra categoría pendiente). También permite forzar empate y operar el desempate (lanzar, repetir, sortear, ganadores compartidos).
 - **Personas:** renombrar, corregir edad, quitar y restaurar participantes, aprobar o rechazar recuperaciones de sesión, ver quién falta en la encuesta/votación. En modo prueba: crear/borrar bots y forzar empate.
 - **Categorías:** agregar, editar, mover y borrar (solo en `LOBBY`), definir grupo que vota (`todos`, `jóvenes` ≤25, `mayores` ≥26), regla de nominados (`todos` o solo el grupo) y número de finalistas (1 a 8).
 - **QR y red:** QR de la app (con selector de IP local), QR del WiFi y direcciones.
-- **Zona de peligro** (al final de *Control*): *Borrar todo* con doble confirmación (reinicia participantes, fotos, respaldos y juego; restaura las 41 categorías semilla con sus descripciones).
+- **Zona de peligro** (columna izquierda de *Control*, en el lobby y al final): *Borrar todo* con doble confirmación (reinicia participantes, fotos, respaldos y juego; restaura las 41 categorías semilla con sus descripciones).
 - **Exportar:** en la fase final, descarga los resultados en JSON o CSV (`/api/admin/export?format=json|csv`).
 
 El panel no muestra puntos de la encuesta ni votos antes de revelar, porque el admin también puede participar como jugador.

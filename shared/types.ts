@@ -348,6 +348,13 @@ export type AdminCommand =
       direction: 'up' | 'down';
     }
   | {
+      type: 'category:place';
+      expectedVersion: number;
+      categoryId: string;
+      /** null = al final. */
+      beforeCategoryId: string | null;
+    }
+  | {
       type: 'finalists:set';
       expectedVersion: number;
       categoryId: string;

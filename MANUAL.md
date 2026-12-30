@@ -13,7 +13,7 @@ Guía práctica para el día de la premiación. Léela completa antes, haz al me
 4. Comprueba que `dist\` y `node_modules\` existen.
 5. Opcional (si tienes el código y internet): ejecuta `npm test` y `npm run test:e2e` para confirmar que todo está sano (requiere haber compilado antes).
 6. Haz un ensayo con **`iniciar-pruebas.bat`**: registra 2 o 3 celulares, crea bots en el panel, completa encuesta y premiación, fuerza un empate y juega el desempate. El modo prueba usa `data\pruebas\` y no toca el evento real.
-7. Al terminar el ensayo, borra los datos de prueba (el propio ensayo o *Borrar todo*, al final de la pestaña **Control**, en modo prueba).
+7. Al terminar el ensayo, borra los datos de prueba (el propio ensayo o *Borrar todo*, en la columna izquierda de **Control**, visible en el lobby y al final, en modo prueba).
 
 ## 2. Equipo que hay que llevar
 
@@ -70,12 +70,12 @@ Notas:
 
 - [ ] En el panel, revisa **Categorías**: nombres, grupo que vota (`Todos`, `Jóvenes ≤25`, `Mayores ≥26`), quién puede ser nominado y número de finalistas (1 a 8, por defecto 6). Solo se pueden editar en el lobby.
 - [ ] Decide si usarás bots de prueba: **no** en el evento real (solo existen en modo prueba).
-- [ ] Verifica que la base esté limpia: al final de **Control**, en *Zona de peligro*, pulsa *Borrar todo* (doble confirmación) si quedaron datos de ensayos anteriores en la base real.
+- [ ] Verifica que la base esté limpia: en **Control**, columna izquierda, en *Zona de peligro* (se ve en el lobby y al final), pulsa *Borrar todo* (doble confirmación) si quedaron datos de ensayos anteriores en la base real.
 - [ ] Comprueba que el contador de participantes es 0 y la fase es `LOBBY`.
 
 ## 6. Guion de la premiación (panel → Control)
 
-El panel muestra en todo momento la fase actual, el siguiente paso, cuántos han terminado o votado y **quién falta** con su estado de conexión. Los botones se bloquean mientras se envía una acción; si algo falla, el panel avisa y no se salta pasos.
+La pestaña **Control** tiene tres columnas: a la izquierda **La noche** (en qué etapa vas y los premios ya entregados); en el centro lo que ven los celulares, **quién falta** (con su estado de conexión) y **un solo botón grande** con el siguiente paso y una línea que dice qué va a pasar; a la derecha **Lo que sigue**, la fila de categorías. En esa fila puedes arrastrar para cambiar el orden, buscar, usar **Poner de siguiente** o **Presentar ahora** (el orden no se puede mover con la encuesta abierta). Los botones se bloquean mientras se envía una acción; si algo falla, el panel avisa y no se salta pasos.
 
 | Fase | Qué hacer en el panel | Qué ven los invitados |
 | --- | --- | --- |

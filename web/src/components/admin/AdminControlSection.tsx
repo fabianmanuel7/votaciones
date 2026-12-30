@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   PHASE_DESCRIPTIONS,
   PHASE_LABELS,
@@ -20,7 +20,6 @@ import { CategoryName } from '../ui/CategoryName';
 import {
   Avatar,
   ConfirmModal,
-  DangerButton,
   GalaCard,
   GoldButton,
   InlineAlert,
@@ -42,6 +41,10 @@ import {
   UndoIcon,
   UsersIcon,
 } from '../ui/Icons';
+import { AdminPhonePreview } from './AdminPhonePreview';
+import { AdminQueue } from './AdminQueue';
+import { AdminRunSheet } from './AdminRunSheet';
+import { upcomingCategories } from './queue';
 
 const TIEBREAK_STATUS_LABELS = {
   ready: 'Lista para lanzar',
@@ -98,6 +101,7 @@ export type AdminCommandDraft =
     }
   | { type: 'category:delete'; categoryId: string }
   | { type: 'category:move'; categoryId: string; direction: 'up' | 'down' }
+  | { type: 'category:place'; categoryId: string; beforeCategoryId: string | null }
   | { type: 'finalists:set'; categoryId: string; participantIds: string[] }
   | { type: 'test:create_bots'; count: number }
   | { type: 'test:delete_bots' }
@@ -119,6 +123,7 @@ interface AdminControlSectionProps {
   clockOffsetMs: number;
   busy: boolean;
   onCommand: (cmd: AdminCommandDraft) => Promise<boolean>;
+  dangerZone?: ReactNode;
 }
 
 export function AdminControlSection({
@@ -128,10 +133,10 @@ export function AdminControlSection({
   clockOffsetMs,
   busy,
   onCommand,
+  dangerZone,
 }: AdminControlSectionProps) {
   const { phase, categoryId } = snapshot;
   const [confirmCfg, setConfirmCfg] = useState<ConfirmConfig | null>(null);
-  const [showJumpModal, setShowJumpModal] = useState(false);
   const [editingFinalistsCat, setEditingFinalistsCat] = useState<AdminCategory | null>(null);
 
   const activeParticipants = useMemo(
@@ -150,16 +155,6 @@ export function AdminControlSection({
   const currentCategory = useMemo(
     () => admin.categories.find((c) => c.id === categoryId) ?? null,
     [admin.categories, categoryId],
-  );
-
-  // La categoría actual sigue "pendiente" mientras está en presentación, pero no se
-  // ofrece para saltar a ella misma.
-  const jumpableCategories = useMemo(
-    () =>
-      admin.categories.filter(
-        (c) => admin.pendingCategoryIds.includes(c.id) && c.id !== categoryId,
-      ),
-    [admin.categories, admin.pendingCategoryIds, categoryId],
   );
 
   const missingSurveyParticipants = useMemo(
@@ -194,9 +189,80 @@ export function AdminControlSection({
 
   const tbResult = relevantTbProgress?.result ?? tb?.result;
 
-  const canJumpCategory =
-    (phase === 'FINAL.PRESENTACION' || phase === 'FINAL.REVELADO' || phase === 'FIN') &&
-    jumpableCategories.length > 0;
+  const totalFinalists = currentCategory?.finalists.length ?? 0;
+  const revealedFinalists = snapshot.current?.finalists.length ?? 0;
+  const upcoming = upcomingCategories(admin.categories, categoryId);
+  const nextCategory = upcoming.find((c) => c.status !== 'no_finalists');
+  const categoryNumber =
+    admin.categories.filter((c) => c.status === 'completed' && c.id !== categoryId).length + 1;
+  const totalCategories = admin.categories.filter((c) => c.enabled).length;
+
+  /** Qué pasa al pulsar el botón grande, dicho antes de pulsarlo. */
+  const explain = (): string => {
+    switch (phase as Phase) {
+      case 'LOBBY':
+        return 'Se abre la encuesta en todos los celulares. Las categorías dejan de poder editarse.';
+      case 'ENCUESTA':
+        return 'Nadie más podrá responder. De quien no terminó cuenta solo lo que envió.';
+      case 'REVISION':
+        return 'Empieza la premiación con la primera categoría de la lista.';
+      case 'FINAL.PRESENTACION':
+        if (revealedFinalists < totalFinalists) {
+          return `Aparece en todos los celulares. Van ${revealedFinalists} de ${totalFinalists}.`;
+        }
+        return totalFinalists === 1
+          ? 'Hay un solo finalista: gana sin votación y suena su cántico aquí.'
+          : 'Ya se ven todos. Los celulares mostrarán la boleta para votar.';
+      case 'FINAL.VOTANDO':
+        return 'Nadie más podrá votar. El ganador todavía no se muestra.';
+      case 'FINAL.CERRADA':
+        if (admin.closedOutcome === 'tie') return 'Hay empate: los empatados se enfrentan a toques.';
+        if (admin.closedOutcome === 'empty') return 'Nadie votó: se salta esta categoría.';
+        return 'Todos ven al ganador y su cántico suena en este equipo.';
+      case 'FINAL.DESEMPATE':
+        return tb?.status === 'ready' ? 'Cuenta regresiva de 3 segundos y 10 de toques.' : '';
+      case 'FINAL.REVELADO':
+        return nextCategory ? `Sigue: ${nextCategory.name}.` : 'Era la última: se muestra la galería.';
+      case 'FIN':
+        return 'La noche terminó. Descarga los resultados si quieres guardarlos.';
+    }
+  };
+
+  const undo = (label: string, config: Omit<ConfirmConfig, 'confirmLabel'>) => (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => setConfirmCfg({ ...config, confirmLabel: `Sí, ${label.toLowerCase()}` })}
+      className="inline-flex min-h-[30px] items-center gap-1.5 border border-white/20 px-2.5 text-xs font-bold text-sand hover:text-ivory disabled:opacity-40"
+    >
+      <UndoIcon className="h-3.5 w-3.5" />
+      {label}
+    </button>
+  );
+
+  const person = (p: AdminParticipant, detail?: string) => (
+    <li key={p.id} className="flex items-center gap-1.5 rounded-full bg-[#181818] py-0.5 pl-0.5 pr-2.5">
+      <Avatar src={p.thumb || p.photo} name={p.name} size="xs" className="!h-6 !w-6 !text-[9px]" />
+      <span className="text-[13px] font-bold">{p.name}</span>
+      {detail && <span className="text-xs tabular-nums text-sand">{detail}</span>}
+      {!p.connected && <span className="text-xs font-extrabold text-ruby-soft">sin señal</span>}
+    </li>
+  );
+
+  const progress = (done: number, total: number, label: string) => (
+    <div className="space-y-1">
+      <p className="text-center text-sm font-extrabold tabular-nums">
+        {done} / {total} {label}
+        {done < total && <span className="text-sand">. Faltan {total - done}:</span>}
+      </p>
+      <div className="h-1.5 w-full overflow-hidden bg-white/15">
+        <div
+          className="h-full origin-left bg-gold transition-transform duration-300"
+          style={{ transform: `scaleX(${total > 0 ? Math.min(1, done / total) : 0})` }}
+        />
+      </div>
+    </div>
+  );
 
   const renderPrimaryActions = () => {
     switch (phase as Phase) {
@@ -240,51 +306,29 @@ export function AdminControlSection({
         );
 
       case 'FINAL.PRESENTACION': {
-        const totalFinalists = currentCategory?.finalists.length ?? 0;
-        const revealedFinalists =
-          snapshot.current?.finalists.length ?? 0;
-        const pendingReveal = Math.max(0, totalFinalists - revealedFinalists);
-        if (pendingReveal > 0) {
+        if (revealedFinalists < totalFinalists) {
           return (
-            <div className="space-y-2">
-              <GoldButton
-                size="lg"
-                fullWidth
-                disabled={busy}
-                onClick={() => void onCommand({ type: 'final:reveal_next_finalist' })}
-              >
-                <SparklesIcon className="h-5 w-5" />
-                Revelar finalista {revealedFinalists + 1} de {totalFinalists}
-              </GoldButton>
-              <p className="text-center text-xs text-sand">
-                Los participantes ya ven {revealedFinalists} de {totalFinalists}. Pulsa para mostrar
-                el siguiente; cuando estén todos podrás abrir la votación.
-              </p>
-            </div>
-          );
-        }
-        const singleFinalist = totalFinalists === 1;
-        return (
-          <div className="space-y-2">
             <GoldButton
               size="lg"
               fullWidth
               disabled={busy}
-              onClick={() => void onCommand({ type: 'final:open_voting' })}
+              onClick={() => void onCommand({ type: 'final:reveal_next_finalist' })}
             >
-              <PlayIcon className="h-5 w-5" />
-              {singleFinalist ? 'Declarar ganador directo' : 'Abrir votación'}
+              <SparklesIcon className="h-5 w-5" />
+              Revelar finalista {revealedFinalists + 1} de {totalFinalists}
             </GoldButton>
-            {singleFinalist ? (
-              <p className="text-center text-xs text-sand">
-                Esta categoría tiene un solo finalista; al continuar se revelará directamente.
-              </p>
-            ) : (
-              <p className="text-center text-xs text-sand">
-                Todos los finalistas ya son visibles en los celulares.
-              </p>
-            )}
-          </div>
+          );
+        }
+        return (
+          <GoldButton
+            size="lg"
+            fullWidth
+            disabled={busy}
+            onClick={() => void onCommand({ type: 'final:open_voting' })}
+          >
+            <PlayIcon className="h-5 w-5" />
+            {totalFinalists === 1 ? 'Declarar ganador directo' : 'Abrir votación'}
+          </GoldButton>
         );
       }
 
@@ -465,229 +509,66 @@ export function AdminControlSection({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Phase overview & primary CTA */}
-      <GalaCard highlight className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-gold-bright">
-              Fase actual
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-gold-gradient leading-tight">
-              {PHASE_LABELS[phase]}
-            </h2>
-            <p className="text-sm text-sand">{PHASE_DESCRIPTIONS[phase]}</p>
-          </div>
-          {currentCategory && (
-            <div className="rounded-2xl border border-gold/30 bg-obsidian/65 px-3.5 py-2 text-right">
-              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-sand">
-                Categoría activa
-              </p>
-              <p className="font-display text-sm font-bold text-ivory">
-                <CategoryName name={currentCategory.name} />
-              </p>
-              <p className="text-[11px] text-gold-bright">
-                Votan: {VOTER_GROUP_SHORT_LABELS[currentCategory.voters]}
-              </p>
-            </div>
-          )}
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(230px,300px)_minmax(0,1fr)_minmax(260px,340px)]">
+      <aside className="order-3 min-h-0 space-y-4 border-white/15 bg-[#0b0b0b] p-4 lg:order-1 lg:overflow-y-auto lg:border-r">
+        <AdminRunSheet phase={phase} admin={admin} />
+        {dangerZone}
+      </aside>
 
-        {/* Key counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div className="rounded-2xl border border-gold/20 bg-obsidian/60 p-3">
-            <p className="text-[11px] font-semibold text-sand">Activos</p>
-            <p className="font-display text-2xl font-bold text-ivory tabular-nums">
-              {activeParticipants.length}
+      <section aria-label="Ahora" className="order-1 flex min-h-0 flex-col lg:order-2">
+        <div className="min-h-0 flex-1 space-y-2 px-4 py-2 lg:overflow-y-auto">
+          <div className="text-center">
+            <h2 className="font-display text-2xl leading-tight">{PHASE_LABELS[phase]}</h2>
+            <p className="text-sm text-sand">
+              {currentCategory && phase !== 'FIN' ? (
+                <>
+                  <CategoryName name={currentCategory.name} animated={false} />. Premio {categoryNumber} de {totalCategories}
+                </>
+              ) : (
+                PHASE_DESCRIPTIONS[phase]
+              )}
             </p>
           </div>
-          <div className="rounded-2xl border border-gold/20 bg-obsidian/60 p-3">
-            <p className="text-[11px] font-semibold text-sand">Conectados</p>
-            <p className="font-display text-2xl font-bold text-emerald-soft tabular-nums">
-              {connectedCount}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-gold/20 bg-obsidian/60 p-3">
-            <p className="text-[11px] font-semibold text-sand">Encuesta</p>
-            <p className="font-display text-2xl font-bold text-gold-bright tabular-nums">
-              {admin.surveyStats.completed}/{admin.surveyStats.totalActive}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-gold/20 bg-obsidian/60 p-3">
-            <p className="text-[11px] font-semibold text-sand">Pendientes</p>
-            <p className="font-display text-2xl font-bold text-ivory tabular-nums">
-              {admin.pendingCategoryIds.length}
-            </p>
-          </div>
-        </div>
 
-        {phase === 'FINAL.CERRADA' && (
-          <InlineAlert tone="info">
-            Resultado cerrado:{' '}
-            <strong className="text-gold-bright">
-              {admin.closedOutcome === 'tie'
-                ? 'Hay empate en el primer lugar'
-                : admin.closedOutcome === 'empty'
-                  ? 'No hubo votos registrados'
-                  : 'Ganador único listo para revelar'}
-            </strong>
-            . (Sin conteos ni nombres antes de revelar.)
-          </InlineAlert>
-        )}
+          <p className="text-center text-xs font-bold text-sand">Lo que ven los celulares</p>
+          <AdminPhonePreview
+            snapshot={snapshot}
+            compact={phase === 'ENCUESTA' || phase === 'FINAL.VOTANDO'}
+          />
 
-        <div className="pt-1">{renderPrimaryActions()}</div>
-
-        {/* Jump to pending category */}
-        {canJumpCategory && (
-          <SecondaryButton
-            fullWidth
-            disabled={busy}
-            onClick={() => setShowJumpModal(true)}
-          >
-            Ir a otra categoría pendiente ({jumpableCategories.length})
-          </SecondaryButton>
-        )}
-
-        {/* Force tie in test mode */}
-        {admin.testMode && phase === 'FINAL.CERRADA' && (
-          <div className="rounded-2xl border border-gold/35 bg-obsidian/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm text-gold-bright font-semibold">
-              <FlaskIcon className="h-4 w-4 shrink-0" />
-              <span>Modo de prueba: forzar empate para ensayar desempate</span>
-            </div>
-            <SecondaryButton
-              size="sm"
-              disabled={busy}
-              onClick={() => void onCommand({ type: 'test:force_tie' })}
-            >
-              Forzar empate
-            </SecondaryButton>
-          </div>
-        )}
-      </GalaCard>
-
-      {/* Voting live stats (only while FINAL.VOTANDO — never leak during CERRADA) */}
-      {phase === 'FINAL.VOTANDO' && admin.voting && (
-        <GalaCard className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-lg font-bold text-gold-bright">
-              Avance de la votación
-            </h3>
-            <span className="text-sm font-bold text-gold-bright tabular-nums">
-              {admin.voting.votedCount} / {admin.voting.eligibleCount} votos
-            </span>
-          </div>
-
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full origin-left rounded-full bg-gold-deep transition-transform duration-300"
-              style={{
-                transform: `scaleX(${
-                  admin.voting.eligibleCount > 0
-                    ? Math.min(1, admin.voting.votedCount / admin.voting.eligibleCount)
-                    : 0
-                })`,
-              }}
-            />
-          </div>
-
-          {missingVoters.length === 0 ? (
-            <InlineAlert tone="success">
-              ¡Ya votaron todos los participantes elegibles!
-            </InlineAlert>
-          ) : (
+          {phase === 'FINAL.VOTANDO' && admin.voting && (
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-[0.1em] text-sand">
-                Faltan por votar ({missingVoters.length})
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {missingVoters.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-obsidian/55 px-3 py-2"
-                  >
-                    <Avatar src={p.thumb || p.photo} name={p.name} size="xs" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ivory">
-                      {p.name}
-                    </span>
-                    <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                        p.connected ? 'bg-emerald-soft' : 'bg-ruby-soft'
-                      }`}
-                      title={p.connected ? 'Conectado' : 'Desconectado'}
-                    />
-                  </div>
-                ))}
-              </div>
+              {progress(admin.voting.votedCount, admin.voting.eligibleCount, 'votos')}
+              {missingVoters.length === 0 ? (
+                <p className="text-center text-sm font-bold text-emerald-soft">¡Ya votaron todos!</p>
+              ) : (
+                <ul className="flex flex-wrap justify-center gap-1">
+                  {missingVoters.map((p) => person(p))}
+                </ul>
+              )}
             </div>
           )}
-        </GalaCard>
-      )}
 
-      {/* Survey progress (in ENCUESTA) */}
-      {phase === 'ENCUESTA' && (
-        <GalaCard className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-lg font-bold text-gold-bright">
-              Avance de la encuesta
-            </h3>
-            <span className="text-sm font-bold text-gold-bright tabular-nums">
-              {admin.surveyStats.completed} / {admin.surveyStats.totalActive} completados
-            </span>
-          </div>
-
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full origin-left rounded-full bg-gold-deep transition-transform duration-300"
-              style={{
-                transform: `scaleX(${
-                  admin.surveyStats.totalActive > 0
-                    ? Math.min(1, admin.surveyStats.completed / admin.surveyStats.totalActive)
-                    : 0
-                })`,
-              }}
-            />
-          </div>
-
-          {missingSurveyParticipants.length === 0 ? (
-            <InlineAlert tone="success">
-              Todos los participantes activos completaron la encuesta.
-            </InlineAlert>
-          ) : (
+          {phase === 'ENCUESTA' && (
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-[0.1em] text-sand">
-                Faltan por completar ({missingSurveyParticipants.length})
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5">
-                {missingSurveyParticipants.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-obsidian/55 px-3 py-2"
-                  >
-                    <Avatar src={p.thumb || p.photo} name={p.name} size="xs" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-ivory">{p.name}</p>
-                      <p className="text-[11px] text-sand tabular-nums">
-                        {p.surveySubmittedCount}/{admin.surveyStats.totalCategories}
-                      </p>
-                    </div>
-                    <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                        p.connected ? 'bg-emerald-soft' : 'bg-ruby-soft'
-                      }`}
-                      title={p.connected ? 'Conectado' : 'Desconectado'}
-                    />
-                  </div>
-                ))}
-              </div>
+              {progress(admin.surveyStats.completed, admin.surveyStats.totalActive, 'completados')}
+              {missingSurveyParticipants.length === 0 ? (
+                <p className="text-center text-sm font-bold text-emerald-soft">
+                  Todos terminaron la encuesta.
+                </p>
+              ) : (
+                <ul className="flex flex-wrap justify-center gap-1">
+                  {missingSurveyParticipants.map((p) =>
+                    person(p, `${p.surveySubmittedCount}/${admin.surveyStats.totalCategories}`),
+                  )}
+                </ul>
+              )}
             </div>
           )}
-        </GalaCard>
-      )}
 
       {/* Tiebreak teams panel */}
       {phase === 'FINAL.DESEMPATE' && tb && (
-        <GalaCard className="space-y-4">
+        <GalaCard className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-lg font-bold text-gold-bright">
               Equipos en desempate
@@ -698,7 +579,7 @@ export function AdminControlSection({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-2">
             {tb.contenders.map((contender) => {
               const team = tb.teams.find((t) => t.finalistId === contender.id);
               const score = tbResult?.scores.find((s) => s.finalistId === contender.id);
@@ -736,156 +617,89 @@ export function AdminControlSection({
         </GalaCard>
       )}
 
-      {/* REVISION: finalists editor */}
-      {phase === 'REVISION' && (
-        <GalaCard className="space-y-4">
-          <div>
-            <h3 className="font-display text-lg font-bold text-gold-bright">
-              Finalistas por categoría
-            </h3>
-            <p className="text-xs text-sand">
-              Ajusta las listas antes de empezar la premiación. No se muestran puntos.
-            </p>
-          </div>
 
-          <div className="space-y-2.5">
-            {admin.categories
-              .filter((c) => c.enabled)
-              .map((cat) => (
-                <div
-                  key={cat.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-gold/22 bg-obsidian/60 p-3.5"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-display text-base font-bold text-ivory">
-                      <CategoryName name={cat.name} />
-                    </p>
-                    <p className="text-xs text-sand">
-                      {cat.finalists.length === 0
-                        ? 'Sin finalistas (se saltará)'
-                        : cat.finalists.map((f) => f.name).join(', ')}
-                    </p>
-                  </div>
-                  <SecondaryButton
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => setEditingFinalistsCat(cat)}
-                    className="shrink-0"
-                  >
-                    Editar ({cat.finalists.length})
-                  </SecondaryButton>
-                </div>
-              ))}
-          </div>
-        </GalaCard>
-      )}
-
-      {/* Rollbacks — always confirmed */}
-      {phase !== 'LOBBY' && (
-        <GalaCard className="space-y-3">
-          <div className="flex items-center gap-2 text-sand">
-            <UndoIcon className="h-4 w-4 text-gold-bright" />
-            <h3 className="font-display text-base font-bold text-ivory">
-              Retrocesos seguros
-            </h3>
-          </div>
-          <p className="text-xs text-sand/85">
-            Cada retroceso pide confirmación y archiva las rondas anuladas sin borrar datos.
-          </p>
-
-          <div className="flex flex-wrap gap-2">
-            {(phase === 'REVISION' || phase === 'FINAL.PRESENTACION') && (
+          {admin.testMode && phase === 'FINAL.CERRADA' && (
+            <div className="flex flex-wrap items-center justify-center gap-3 border border-gold/35 p-3">
+              <span className="flex items-center gap-2 text-sm font-semibold text-gold-bright">
+                <FlaskIcon className="h-4 w-4 shrink-0" />
+                Para ensayar el desempate
+              </span>
               <SecondaryButton
                 size="sm"
                 disabled={busy}
-                onClick={() =>
-                  setConfirmCfg({
-                    title: '¿Reabrir encuesta?',
-                    description:
-                      'Se volverá a abrir la encuesta. Los finalistas se recalcularán solo para categorías que aún no se han jugado.',
-                    confirmLabel: 'Sí, reabrir encuesta',
-                    command: { type: 'back:reopen_survey' },
-                  })
-                }
+                onClick={() => void onCommand({ type: 'test:force_tie' })}
               >
-                Reabrir encuesta
+                Forzar empate
               </SecondaryButton>
-            )}
+            </div>
+          )}
+        </div>
 
-            {phase === 'FINAL.VOTANDO' && (
-              <DangerButton
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  setConfirmCfg({
-                    title: '¿Cancelar votación?',
-                    description:
-                      'Se volverá a la presentación y esta ronda quedará archivada sin ganador.',
-                    confirmLabel: 'Sí, cancelar votación',
-                    danger: true,
-                    command: { type: 'back:cancel_voting' },
-                  })
-                }
-              >
-                Cancelar votación
-              </DangerButton>
-            )}
-
-            {phase === 'FINAL.CERRADA' && (
-              <SecondaryButton
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  setConfirmCfg({
-                    title: '¿Reabrir votación?',
-                    description:
-                      'Los votos ya registrados se conservan y quienes faltan podrán votar.',
-                    confirmLabel: 'Sí, reabrir votación',
-                    command: { type: 'back:reopen_voting' },
-                  })
-                }
-              >
-                Reabrir votación
-              </SecondaryButton>
-            )}
-
-            {phase === 'FINAL.REVELADO' && (
-              <DangerButton
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  setConfirmCfg({
-                    title: '¿Repetir categoría?',
-                    description:
-                      'Se archivarán los votos y el ganador actual, y comenzará una ronda nueva desde la presentación.',
-                    confirmLabel: 'Sí, repetir categoría',
-                    danger: true,
-                    command: { type: 'back:repeat_category' },
-                  })
-                }
-              >
-                Repetir categoría
-              </DangerButton>
-            )}
-
-            <SecondaryButton
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                setConfirmCfg({
-                  title: '¿Volver al lobby?',
+        <footer className="sticky bottom-0 shrink-0 space-y-1.5 border-t border-white/15 bg-black px-4 py-2 lg:static">
+          {renderPrimaryActions()}
+          <p className="text-center text-sm text-sand">{explain()}</p>
+          {phase !== 'LOBBY' && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {(phase === 'REVISION' || phase === 'FINAL.PRESENTACION') &&
+                undo('Reabrir encuesta', {
+                  title: '¿Reabrir encuesta?',
                   description:
-                    'Todos regresarán al lobby. Las respuestas ya enviadas de la encuesta se conservan.',
-                  confirmLabel: 'Sí, volver al lobby',
-                  command: { type: 'back:lobby' },
-                })
-              }
-            >
-              Volver al lobby
-            </SecondaryButton>
-          </div>
-        </GalaCard>
-      )}
+                    'Se volverá a abrir la encuesta. Los finalistas se recalcularán solo para categorías que aún no se han jugado.',
+                  command: { type: 'back:reopen_survey' },
+                })}
+              {phase === 'FINAL.VOTANDO' &&
+                undo('Cancelar votación', {
+                  title: '¿Cancelar votación?',
+                  description: 'Se volverá a la presentación y esta ronda quedará archivada sin ganador.',
+                  danger: true,
+                  command: { type: 'back:cancel_voting' },
+                })}
+              {phase === 'FINAL.CERRADA' &&
+                undo('Reabrir votación', {
+                  title: '¿Reabrir votación?',
+                  description: 'Los votos ya registrados se conservan y quienes faltan podrán votar.',
+                  command: { type: 'back:reopen_voting' },
+                })}
+              {phase === 'FINAL.REVELADO' &&
+                undo('Repetir categoría', {
+                  title: '¿Repetir categoría?',
+                  description:
+                    'Se archivarán los votos y el ganador actual, y comenzará una ronda nueva desde la presentación.',
+                  danger: true,
+                  command: { type: 'back:repeat_category' },
+                })}
+              {undo('Volver al lobby', {
+                title: '¿Volver al lobby?',
+                description:
+                  'Todos regresarán al lobby. Las respuestas ya enviadas de la encuesta se conservan.',
+                command: { type: 'back:lobby' },
+              })}
+            </div>
+          )}
+        </footer>
+      </section>
+
+      <aside className="order-2 min-h-0 border-white/15 p-4 lg:order-3 lg:overflow-y-auto lg:border-l">
+        <AdminQueue
+          phase={phase}
+          categories={admin.categories}
+          currentId={phase === 'FIN' ? null : categoryId}
+          busy={busy}
+          onPlace={(id, beforeCategoryId) =>
+            void onCommand({ type: 'category:place', categoryId: id, beforeCategoryId })
+          }
+          onEditFinalists={setEditingFinalistsCat}
+          onPresent={(cat) =>
+            setConfirmCfg({
+              title: `¿Ir a "${cat.name}"?`,
+              description:
+                'Cambiarás a esta categoría para presentarla ahora. La actual queda pendiente si no se ha revelado.',
+              confirmLabel: 'Ir a esta categoría',
+              command: { type: 'final:go_category', categoryId: cat.id },
+            })
+          }
+        />
+      </aside>
 
       {/* Confirmation modal for rollbacks & jumps */}
       <ConfirmModal
@@ -903,42 +717,6 @@ export function AdminControlSection({
           void onCommand(cmd);
         }}
       />
-
-      {/* Jump category picker */}
-      <Modal
-        open={showJumpModal}
-        title="Elegir categoría pendiente"
-        onClose={() => setShowJumpModal(false)}
-      >
-        <div className="space-y-2.5">
-          <p className="text-sm text-sand">
-            La categoría actual quedará como pendiente si aún no se ha revelado.
-          </p>
-          {jumpableCategories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => {
-                setShowJumpModal(false);
-                setConfirmCfg({
-                  title: `¿Ir a "${cat.name}"?`,
-                  description: 'Cambiarás a esta categoría para presentarla ahora.',
-                  confirmLabel: 'Ir a esta categoría',
-                  command: { type: 'final:go_category', categoryId: cat.id },
-                });
-              }}
-              className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-2xl border border-gold/25 bg-obsidian/70 px-4 py-2.5 text-left hover:border-gold/60"
-            >
-              <span className="font-display text-sm font-bold text-ivory">
-                <CategoryName name={cat.name} />
-              </span>
-              <span className="shrink-0 text-xs font-semibold text-gold-bright">
-                {VOTER_GROUP_SHORT_LABELS[cat.voters]}
-              </span>
-            </button>
-          ))}
-        </div>
-      </Modal>
 
       {/* Finalists editor modal (REVISION) */}
       {editingFinalistsCat && (

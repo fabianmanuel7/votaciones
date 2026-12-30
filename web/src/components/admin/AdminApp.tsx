@@ -8,7 +8,6 @@ import {
   GalaCard,
   GoldButton,
   InlineAlert,
-  PhaseBadge,
   SecondaryButton,
 } from '../ui/GalaUI';
 import {
@@ -179,145 +178,141 @@ export function AdminApp({ game }: { game: GameSocketState }) {
       badge: recoveryCount > 0 ? recoveryCount : undefined,
     },
     { id: 'categories', label: 'Categorías', icon: ListIcon },
-    { id: 'qr', label: 'QR y red', icon: QrIcon },
+    { id: 'qr', label: 'QR para entrar', icon: QrIcon },
   ];
 
   return (
-    <div className="relative z-10 flex min-h-dvh flex-col">
-      {/* Header */}
-      <header className="no-print sticky top-0 z-20 border-b border-gold/22 bg-obsidian/90 px-3 sm:px-5 pb-2.5 backdrop-blur-md safe-top">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-3 min-w-0">
-            <BrandMark compact />
-            <PhaseBadge phase={snapshot.phase} />
-            {admin.testMode && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-gold/45 bg-gold/18 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-gold-bright">
-                <FlaskIcon className="h-3 w-3" />
-                Modo prueba
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-velvet/80 px-2.5 py-1 text-xs font-semibold text-sand tabular-nums">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  connected ? 'bg-emerald-soft' : 'bg-ruby-soft'
-                }`}
-              />
-              {connected ? 'En línea' : 'Desconectado'}
+    <div
+      className={`relative z-10 flex min-h-dvh flex-col ${tab === 'control' ? 'lg:h-dvh lg:overflow-hidden' : ''}`}
+    >
+      <header className="no-print sticky top-0 z-20 shrink-0 border-b border-white/15 bg-black px-3 pb-2 safe-top">
+        <div className="flex flex-wrap items-center gap-2">
+          <BrandMark compact />
+          {admin.testMode && (
+            <span className="inline-flex items-center gap-1 border border-gold/45 px-2 py-0.5 text-[11px] font-bold text-gold-bright">
+              <FlaskIcon className="h-3 w-3" />
+              Modo prueba
             </span>
-            <SecondaryButton size="sm" onClick={() => void handleLogout()}>
+          )}
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sand">
+            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-soft' : 'bg-ruby-soft'}`} />
+            {connected ? 'En línea' : 'Desconectado'}
+          </span>
+
+          <nav aria-label="Secciones del panel" className="ml-auto flex flex-wrap gap-1.5">
+            {tabs.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative inline-flex min-h-[44px] items-center gap-2 border px-3 text-sm font-bold ${
+                    active ? 'border-gold bg-gold text-black' : 'border-white/20 bg-velvet text-ivory'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && (
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-pink px-1 text-[10px] font-black text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              aria-label="Salir"
+              className="inline-flex min-h-[44px] items-center border border-white/20 bg-velvet px-3"
+            >
               <LogoutIcon className="h-4 w-4" />
-              <span className="hidden sm:inline">Salir</span>
-            </SecondaryButton>
-          </div>
+            </button>
+          </nav>
         </div>
 
-        <div className="mx-auto mt-2 w-full max-w-5xl empty:hidden">
+        <div className="mt-2 empty:hidden">
           <AdminChantPlayer snapshot={snapshot} />
         </div>
-
-        {/* Navigation tabs */}
-        <nav
-          aria-label="Secciones del panel"
-          className="mx-auto mt-2.5 grid w-full max-w-5xl grid-cols-4 gap-1.5"
-        >
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`relative flex min-h-[48px] flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl border px-2 py-1.5 text-[11px] sm:text-sm font-bold transition-colors ${
-                  active
-                    ? 'border-gold-bright bg-gold/18 text-gold-bright'
-                    : 'border-white/10 bg-velvet/60 text-sand hover:border-gold/35 hover:text-ivory'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-                {item.badge !== undefined && (
-                  <span className="absolute -top-1.5 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-wine-bright px-1 text-[10px] font-black text-ivory shadow">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
       </header>
 
-      {/* Main content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-3 sm:px-5 py-4 sm:py-6 safe-bottom space-y-5">
-        <div className="no-print space-y-3">
-          {cmdError && (
-            <InlineAlert tone="error" className="flex items-start justify-between gap-3">
-              <span>{cmdError}</span>
-              <button
-                type="button"
-                onClick={() => setCmdError(null)}
-                className="shrink-0 text-xs font-bold underline underline-offset-2"
-              >
-                Cerrar
-              </button>
-            </InlineAlert>
-          )}
-          {cmdSuccess && <InlineAlert tone="success">{cmdSuccess}</InlineAlert>}
-        </div>
-
-        {tab === 'control' && (
-          <div className="no-print space-y-5">
-            <AdminControlSection
-              snapshot={snapshot}
-              admin={admin}
-              tiebreakProgress={game.tiebreakProgress}
-              clockOffsetMs={game.clockOffsetMs}
-              busy={cmdBusy}
-              onCommand={handleCommand}
-            />
-            {/* Fuera de esas fases no se muestra, para no borrar el evento por error. */}
-            {(snapshot.phase === 'LOBBY' || snapshot.phase === 'FIN') && (
-              <AdminDangerZone
-                busy={cmdBusy}
-                onWipeAll={() => handleCommand({ type: 'admin:wipe_all' })}
-              />
+      {(cmdError || cmdSuccess) && (
+        <div className="no-print pointer-events-none fixed bottom-3 left-3 z-30 flex">
+          <div className="pointer-events-auto w-full max-w-md bg-black">
+            {cmdError ? (
+              <InlineAlert tone="error" className="flex items-start justify-between gap-3">
+                <span>{cmdError}</span>
+                <button
+                  type="button"
+                  onClick={() => setCmdError(null)}
+                  className="shrink-0 text-xs font-bold underline underline-offset-2"
+                >
+                  Cerrar
+                </button>
+              </InlineAlert>
+            ) : (
+              <InlineAlert tone="success">{cmdSuccess}</InlineAlert>
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        {tab === 'participants' && (
-          <div className="no-print">
-            <AdminParticipantsSection
-              phase={snapshot.phase}
-              admin={admin}
-              busy={cmdBusy}
-              onCommand={handleCommand}
-            />
-          </div>
-        )}
-
-        {tab === 'categories' && (
-          <div className="no-print">
-            <AdminCategoriesSection
-              phase={snapshot.phase}
-              categories={admin.categories}
-              busy={cmdBusy}
-              onCommand={handleCommand}
-            />
-          </div>
-        )}
-
-        {tab === 'qr' && (
-          <AdminQrSection
-            addresses={admin.network.addresses}
-            port={admin.network.port}
-            publicUrl={admin.network.publicUrl}
+      {tab === 'control' ? (
+        <main className="no-print flex min-h-0 flex-1 flex-col">
+          <AdminControlSection
+            snapshot={snapshot}
+            admin={admin}
+            tiebreakProgress={game.tiebreakProgress}
+            clockOffsetMs={game.clockOffsetMs}
+            busy={cmdBusy}
+            onCommand={handleCommand}
+            dangerZone={
+              // Fuera de esas fases no se muestra, para no borrar el evento por error.
+              (snapshot.phase === 'LOBBY' || snapshot.phase === 'FIN') && (
+                <AdminDangerZone
+                  busy={cmdBusy}
+                  onWipeAll={() => handleCommand({ type: 'admin:wipe_all' })}
+                />
+              )
+            }
           />
-        )}
-      </main>
+        </main>
+      ) : (
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3 py-4 safe-bottom sm:px-5 sm:py-6">
+          {tab === 'participants' && (
+            <div className="no-print">
+              <AdminParticipantsSection
+                phase={snapshot.phase}
+                admin={admin}
+                busy={cmdBusy}
+                onCommand={handleCommand}
+              />
+            </div>
+          )}
+
+          {tab === 'categories' && (
+            <div className="no-print">
+              <AdminCategoriesSection
+                phase={snapshot.phase}
+                categories={admin.categories}
+                busy={cmdBusy}
+                onCommand={handleCommand}
+              />
+            </div>
+          )}
+
+          {tab === 'qr' && (
+            <AdminQrSection
+              addresses={admin.network.addresses}
+              port={admin.network.port}
+              publicUrl={admin.network.publicUrl}
+            />
+          )}
+        </main>
+      )}
     </div>
   );
 }

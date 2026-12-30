@@ -1926,6 +1926,8 @@ export class GameEngine extends EventEmitter {
         return this.cmdDeleteCategory(cmd.categoryId);
       case 'category:move':
         return this.cmdMoveCategory(cmd.categoryId, cmd.direction);
+      case 'category:place':
+        return this.cmdPlaceCategory(cmd.categoryId, cmd.beforeCategoryId);
       case 'finalists:set':
         return this.cmdSetFinalists(cmd.categoryId, cmd.participantIds);
       case 'test:create_bots':
@@ -2655,6 +2657,36 @@ export class GameEngine extends EventEmitter {
       ordered.forEach((cat, idx) => update.run(idx + 1, cat.id));
       this.log('admin', 'category:move', { categoryId, direction });
       return this.commitState(state.phase, state.category_id, state.round, parseData(state.data), 'category:move');
+    });
+    this.afterCommit(info);
+    return { version: info.version };
+  }
+
+  /** Cambia el orden en cualquier momento salvo con la encuesta abierta. */
+  private cmdPlaceCategory(categoryId: string, beforeCategoryId: string | null): { version: number } {
+    const state = this.getState();
+    if (state.phase === 'ENCUESTA') {
+      throw new EngineError(
+        'CATEGORIES_LOCKED',
+        'El orden no se puede cambiar mientras la encuesta está abierta.',
+        409,
+      );
+    }
+    const categories = this.getAllCategories();
+    const moving = categories.find((c) => c.id === categoryId);
+    if (!moving) throw new EngineError('NOT_FOUND', 'Categoría no encontrada.', 404);
+    if (beforeCategoryId === categoryId) return { version: state.version };
+    const ordered = categories.filter((c) => c.id !== categoryId);
+    const index = beforeCategoryId
+      ? ordered.findIndex((c) => c.id === beforeCategoryId)
+      : ordered.length;
+    if (index < 0) throw new EngineError('NOT_FOUND', 'Categoría no encontrada.', 404);
+    ordered.splice(index, 0, moving);
+    const info = this.transact(() => {
+      const update = this.db.prepare('UPDATE category SET position = ? WHERE id = ?');
+      ordered.forEach((cat, idx) => update.run(idx + 1, cat.id));
+      this.log('admin', 'category:place', { categoryId, beforeCategoryId });
+      return this.commitState(state.phase, state.category_id, state.round, parseData(state.data), 'category:place');
     });
     this.afterCommit(info);
     return { version: info.version };

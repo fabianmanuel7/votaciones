@@ -174,6 +174,12 @@ const adminCommandSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('category:delete'), ...cmdBase, categoryId: z.string().min(1).max(80) }),
   z.object({
+    type: z.literal('category:place'),
+    ...cmdBase,
+    categoryId: z.string().min(1).max(80),
+    beforeCategoryId: z.string().min(1).max(80).nullable(),
+  }),
+  z.object({
     type: z.literal('category:move'),
     ...cmdBase,
     categoryId: z.string().min(1).max(80),

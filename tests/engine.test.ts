@@ -1132,3 +1132,27 @@ describe('reglas nuevas: encuesta y desempate', () => {
     );
   });
 });
+
+describe('orden de categorías', () => {
+  it('se puede cambiar antes de la premiación, pero no con la encuesta abierta', () => {
+    const { engine } = setup(TEST_SEED);
+    const ids = () =>
+      [...adminSnapshot(engine).categories]
+        .sort((a, b) => a.position - b.position)
+        .map((c) => c.id);
+    const place = (categoryId: string, beforeCategoryId: string | null) =>
+      admin(engine, { type: 'category:place', categoryId, beforeCategoryId });
+
+    place('cat-mayores', 'cat-todos');
+    expect(ids()).toEqual(['cat-mayores', 'cat-todos', 'cat-jovenes']);
+    place('cat-mayores', null);
+    expect(ids()).toEqual(['cat-todos', 'cat-jovenes', 'cat-mayores']);
+
+    addParticipant(engine, 'Ana', 20);
+    addParticipant(engine, 'Beto', 22);
+    addParticipant(engine, 'Carla', 30);
+    addParticipant(engine, 'Diego', 35);
+    startSurvey(engine);
+    expectEngineError(() => place('cat-jovenes', 'cat-todos'), 'CATEGORIES_LOCKED');
+  });
+});
