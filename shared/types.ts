@@ -50,11 +50,13 @@ export interface PublicSurvey {
 export interface PublicCategory {
   id: string;
   name: string;
+  description: string;
 }
 
 export interface PublicCurrent {
   id: string;
   name: string;
+  description: string;
   finalists: PublicParticipant[];
   canVote: boolean;
   hasVoted: boolean;
@@ -132,6 +134,7 @@ export interface PublicRevealed {
 export interface GalleryItem {
   categoryId: string;
   categoryName: string;
+  categoryDescription?: string;
   method: WinnerMethod;
   winners: PublicParticipant[];
 }
@@ -187,6 +190,7 @@ export type AdminCategoryStatus =
 export interface AdminCategory {
   id: string;
   name: string;
+  description: string;
   voters: VoterGroup;
   nominees: NomineesRule;
   position: number;
@@ -302,6 +306,7 @@ export type AdminCommand =
       type: 'category:add';
       expectedVersion: number;
       name: string;
+      description?: string;
       voters: VoterGroup;
       nominees: NomineesRule;
       finalistsCount: number;
@@ -311,6 +316,7 @@ export type AdminCommand =
       expectedVersion: number;
       categoryId: string;
       name: string;
+      description?: string;
       voters: VoterGroup;
       nominees: NomineesRule;
       finalistsCount: number;

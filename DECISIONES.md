@@ -6,14 +6,15 @@ Registro de las decisiones tomadas donde [`docs/PLAN.md`](docs/PLAN.md) dejaba m
 
 | Tema | Decisión |
 | --- | --- |
-| Nominados en categorías de grupo | Se dejó **“cualquiera puede ser nominado”** (`nominees: 'todos'`) para las 14 categorías semilla. El panel permite cambiar cada categoría a “solo los del grupo” mientras esté en `LOBBY`. |
+| Nominados en categorías de grupo | Se dejó **“cualquiera puede ser nominado”** (`nominees: 'todos'`) para las 41 categorías semilla. El panel permite cambiar cada categoría a “solo los del grupo” mientras esté en `LOBBY`. |
 | Edad válida | Entero de **1 a 120** años. El grupo se calcula en el servidor: `jóvenes` = 25 o menos, `mayores` = 26 o más; nunca se envía a los celulares. |
 | Nombre | 1 a 32 caracteres (recortado); único sin distinguir mayúsculas ni espacios repetidos. Si está ocupado, el servidor lo rechaza y sugiere usar apodo. |
 | Ritmo de la encuesta | Todos empiezan juntos y avanzan a su ritmo. Pueden editar una categoría ya enviada mientras la encuesta siga abierta. El borrador de cada categoría queda en el celular por si recarga o pierde la conexión. |
 | Quién llega tarde | Se puede registrar en cualquier fase. En la encuesta abierta aparece marcado como **“nuevo”** (se unió después de `surveyStartedAt`). Quien llega con la encuesta cerrada queda con 0 puntos, no es nominable y no se le incluye en el cálculo de finalistas, pero **sí puede votar** en la final si su grupo aplica. |
 | Finalistas por defecto | 6 por categoría, configurable entre **1 y 8** por categoría. El máximo absoluto de la regla de desempate también es 8. |
 | Voto final | Un voto por persona, se confirma en dos pasos (tocar a la persona y luego el botón "Votar por …") y **no se puede cambiar**. Se puede votar por sí mismo. Si el envío se reintenta por red, el servidor responde con éxito sin duplicar (`already: true`). |
-| Categorías | 14 semilla en `server/seed/categories.json` (8 de “Todos”, 3 de “Jóvenes”, 3 de “Mayores”). Editables solo en `LOBBY`; borrar una categoría también solo en `LOBBY`. |
+| Categorías | 41 semilla en `server/seed/categories.json` (todas con voto y nominación de “Todos”, 6 finalistas por defecto), con nombre y descripción editables solo en `LOBBY`; borrar una categoría también solo en `LOBBY`. |
+| Nombres con doble género y descripciones | Los nombres «El / La …», «La / El …» o «El … / La …» muestran ambas formas siempre visibles y alternan el acento cada ~2,8 s (se desactiva con `prefers-reduced-motion`). El botón «?» abre la descripción de la categoría (máx. 300 caracteres) en las pantallas de participante y en la galería. Al migrar una base anterior, la columna `description` se añade vacía; para cargar las 41 categorías nuevas en una base existente hay que usar *Borrar todo* en el panel. |
 | Idiomas y formato | Todo en español; fechas y horas se muestran con reloj local del celular, sincronizado con el servidor. |
 
 ## 2. Reglas de juego y bordes
@@ -59,7 +60,7 @@ Registro de las decisiones tomadas donde [`docs/PLAN.md`](docs/PLAN.md) dejaba m
 - **Recorte de foto:** después de tomarla se arrastra y se acerca dentro de un cuadro con un óvalo guía.
 - **Esperas:** “¿Quién es?” (adivinar de quién es una foto muy ampliada) en el lobby, al terminar la encuesta, en las pantallas de suspenso y al haber votado. No suma puntos; el récord queda en el celular.
 - **Imagen de recuerdo:** la galería final genera en el celular un cartel con todos los ganadores.
-- **Borrado total:** botón “Borrar todo” con doble confirmación; expulsa a todos, elimina fotos y respaldos, reinicia el juego y deja solo las 14 categorías semilla.
+- **Borrado total:** botón “Borrar todo” con doble confirmación; expulsa a todos, elimina fotos y respaldos, reinicia el juego y deja solo las 41 categorías semilla con sus descripciones.
 
 ## 5. Operación en Windows y scripts
 

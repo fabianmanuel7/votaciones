@@ -3,9 +3,14 @@ import { motion } from 'motion/react';
 import { WINNER_METHOD_LABELS } from '../../../../shared/constants';
 import type { GalleryItem } from '../../../../shared/types';
 import { drawWinnersPoster } from '../../lib/poster';
-import { CartelHeader, PhotoFill } from '../ui/GalaUI';
+import { CategoryName, type CategoryAppearance } from '../ui/CategoryName';
+import { CartelHeader, CategoryDescriptionButton, PhotoFill } from '../ui/GalaUI';
 
-const TONES = ['bg-gold text-black', 'bg-cyan text-black', 'bg-pink text-white'];
+const TONES: Array<{ card: string; appearance: CategoryAppearance }> = [
+  { card: 'bg-gold text-black', appearance: 'yellow' },
+  { card: 'bg-cyan text-black', appearance: 'cyan' },
+  { card: 'bg-pink text-white', appearance: 'pink' },
+];
 
 export function GalleryScreen({ gallery }: { gallery: GalleryItem[] }) {
   const [poster, setPoster] = useState<string | null>(null);
@@ -70,15 +75,31 @@ export function GalleryScreen({ gallery }: { gallery: GalleryItem[] }) {
         <p className="py-10 text-center text-base text-sand">Aún no se han registrado ganadores.</p>
       ) : (
         <div className="grid grid-cols-1 gap-1 pt-1 sm:grid-cols-2">
-          {gallery.map((item, idx) => (
+          {gallery.map((item, idx) => {
+            const tone = TONES[idx % TONES.length];
+            return (
             <motion.div
               key={item.categoryId}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: Math.min(idx * 0.04, 0.4) }}
-              className={TONES[idx % TONES.length]}
+              className={tone.card}
             >
-              <h2 className="font-display px-3 py-2 text-2xl leading-[1.1]">{item.categoryName}</h2>
+              <div className="flex items-start justify-between gap-2 px-3 py-2">
+                <h2 className="font-display min-w-0 flex-1 text-2xl leading-[1.1]">
+                  <CategoryName
+                    name={item.categoryName}
+                    appearance={tone.appearance}
+                    delay={-((idx % 6) * 0.42)}
+                  />
+                </h2>
+                <CategoryDescriptionButton
+                  name={item.categoryName}
+                  description={item.categoryDescription}
+                  compact
+                  className="shrink-0"
+                />
+              </div>
               <div className="flex flex-col gap-1">
                 {item.winners.map((winner) => (
                   <div key={winner.id} className="flex min-h-[120px] bg-white text-black">
@@ -95,7 +116,8 @@ export function GalleryScreen({ gallery }: { gallery: GalleryItem[] }) {
                 {WINNER_METHOD_LABELS[item.method]}
               </p>
             </motion.div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

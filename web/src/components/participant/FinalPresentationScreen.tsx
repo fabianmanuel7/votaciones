@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import type { PublicCurrent } from '../../../../shared/types';
+import { CategoryName } from '../ui/CategoryName';
 import { CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
 
 export function FinalPresentationScreen({ current }: { current?: PublicCurrent }) {
@@ -21,7 +22,8 @@ export function FinalPresentationScreen({ current }: { current?: PublicCurrent }
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
       <CartelHeader
-        title={current.name}
+        title={<CategoryName name={current.name} />}
+        description={{ name: current.name, description: current.description }}
         tone="yellow"
         left={
           count === 1

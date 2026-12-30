@@ -16,6 +16,7 @@ import type {
 } from '../../../../shared/types';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useServerClock } from '../../hooks/useServerClock';
+import { CategoryName } from '../ui/CategoryName';
 import { Avatar, GalaCard, GoldButton, InlineAlert } from '../ui/GalaUI';
 import { BoltIcon, SparklesIcon, UsersIcon } from '../ui/Icons';
 import { SuspenseScreen } from './SuspenseScreen';
@@ -342,7 +343,7 @@ export function TiebreakScreen({
   if (!tiebreak) {
     return (
       <SuspenseScreen
-        eyebrow={current?.name ?? 'Desempate'}
+        eyebrow={current ? <CategoryName name={current.name} /> : 'Desempate'}
         title="Preparando el desempate…"
         message="En unos instantes verás los equipos enfrentados."
       />
@@ -353,7 +354,7 @@ export function TiebreakScreen({
   if (status === 'resolved') {
     return (
       <SuspenseScreen
-        eyebrow={current?.name ?? 'Desempate'}
+        eyebrow={current ? <CategoryName name={current.name} /> : 'Desempate'}
         title="¡Resultado listo!"
         message="La batalla terminó. Mira hacia el anfitrión mientras se revela el ganador."
         icon="sparkles"
@@ -633,7 +634,7 @@ export function TiebreakScreen({
           Desempate · Intento {tiebreak.attempt} de {tiebreak.maxAttempts}
         </div>
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-gold-gradient leading-tight">
-          {current?.name ?? 'Batalla de toques'}
+          {current ? <CategoryName name={current.name} /> : 'Batalla de toques'}
         </h1>
 
         {status === 'ready' && (

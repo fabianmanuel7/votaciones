@@ -103,6 +103,7 @@ interface ParticipantRow {
 interface CategoryRow {
   id: string;
   name: string;
+  description: string;
   voters: VoterGroup;
   nominees: NomineesRule;
   position: number;
@@ -366,7 +367,7 @@ export class GameEngine extends EventEmitter {
   private getCategory(id: string): CategoryRow | undefined {
     return this.db
       .prepare(
-        `SELECT id, name, voters, nominees, position, finalists_count, enabled
+        `SELECT id, name, description, voters, nominees, position, finalists_count, enabled
          FROM category WHERE id = ?`,
       )
       .get(id) as CategoryRow | undefined;
@@ -375,7 +376,7 @@ export class GameEngine extends EventEmitter {
   private getAllCategories(): CategoryRow[] {
     return this.db
       .prepare(
-        `SELECT id, name, voters, nominees, position, finalists_count, enabled
+        `SELECT id, name, description, voters, nominees, position, finalists_count, enabled
          FROM category ORDER BY position ASC, id ASC`,
       )
       .all() as CategoryRow[];
@@ -878,13 +879,27 @@ export class GameEngine extends EventEmitter {
 
   private validateCategoryFields(input: {
     name: string;
+    description?: string;
     voters: VoterGroup;
     nominees: NomineesRule;
     finalistsCount: number;
-  }): { name: string; voters: VoterGroup; nominees: NomineesRule; finalistsCount: number } {
+  }): {
+    name: string;
+    description: string;
+    voters: VoterGroup;
+    nominees: NomineesRule;
+    finalistsCount: number;
+  } {
     const name = cleanName(input.name);
     if (name.length < 1 || name.length > 80) {
       throw new EngineError('INVALID_NAME', 'El nombre de la categoría debe tener entre 1 y 80 caracteres.');
+    }
+    const description = cleanName(input.description ?? '');
+    if (description.length > 300) {
+      throw new EngineError(
+        'INVALID_DESCRIPTION',
+        'La descripción de la categoría no puede superar los 300 caracteres.',
+      );
     }
     if (!['todos', 'jovenes', 'mayores'].includes(input.voters)) {
       throw new EngineError('INVALID_VOTERS', 'Grupo de votantes inválido.');
@@ -894,6 +909,7 @@ export class GameEngine extends EventEmitter {
     }
     return {
       name,
+      description,
       voters: input.voters,
       nominees: input.nominees,
       finalistsCount: this.validateFinalistCount(input.finalistsCount),
@@ -2440,6 +2456,7 @@ export class GameEngine extends EventEmitter {
 
   private cmdAddCategory(cmd: {
     name: string;
+    description?: string;
     voters: VoterGroup;
     nominees: NomineesRule;
     finalistsCount: number;
@@ -2454,10 +2471,18 @@ export class GameEngine extends EventEmitter {
     const info = this.transact(() => {
       this.db
         .prepare(
-          `INSERT INTO category (id, name, voters, nominees, position, finalists_count, enabled)
-           VALUES (?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO category (id, name, description, voters, nominees, position, finalists_count, enabled)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
         )
-        .run(id, fields.name, fields.voters, fields.nominees, maxPosition + 1, fields.finalistsCount);
+        .run(
+          id,
+          fields.name,
+          fields.description,
+          fields.voters,
+          fields.nominees,
+          maxPosition + 1,
+          fields.finalistsCount,
+        );
       this.log('admin', 'category:add', { id, ...fields });
       return this.commitState(state.phase, state.category_id, state.round, parseData(state.data), 'category:add');
     });
@@ -2468,6 +2493,7 @@ export class GameEngine extends EventEmitter {
   private cmdUpdateCategory(cmd: {
     categoryId: string;
     name: string;
+    description?: string;
     voters: VoterGroup;
     nominees: NomineesRule;
     finalistsCount: number;
@@ -2477,14 +2503,25 @@ export class GameEngine extends EventEmitter {
     this.assertCategoryEditablePhase(state.phase);
     const existing = this.getCategory(cmd.categoryId);
     if (!existing) throw new EngineError('NOT_FOUND', 'Categoría no encontrada.', 404);
-    const fields = this.validateCategoryFields(cmd);
+    const fields = this.validateCategoryFields({
+      ...cmd,
+      description: cmd.description ?? existing.description,
+    });
     const info = this.transact(() => {
       this.db
         .prepare(
-          `UPDATE category SET name = ?, voters = ?, nominees = ?, finalists_count = ?, enabled = ?
+          `UPDATE category SET name = ?, description = ?, voters = ?, nominees = ?, finalists_count = ?, enabled = ?
            WHERE id = ?`,
         )
-        .run(fields.name, fields.voters, fields.nominees, fields.finalistsCount, cmd.enabled ? 1 : 0, cmd.categoryId);
+        .run(
+          fields.name,
+          fields.description,
+          fields.voters,
+          fields.nominees,
+          fields.finalistsCount,
+          cmd.enabled ? 1 : 0,
+          cmd.categoryId,
+        );
       this.log('admin', 'category:update', { id: cmd.categoryId, ...fields, enabled: cmd.enabled });
       return this.commitState(state.phase, state.category_id, state.round, parseData(state.data), 'category:update');
     });
@@ -2838,6 +2875,7 @@ export class GameEngine extends EventEmitter {
       return {
         id: cat.id,
         name: cat.name,
+        description: cat.description,
         voters: cat.voters,
         nominees: cat.nominees,
         position: cat.position,
@@ -3018,6 +3056,7 @@ export class GameEngine extends EventEmitter {
     const categories: PublicCategory[] = this.getEnabledCategories().map((c) => ({
       id: c.id,
       name: c.name,
+      description: c.description,
     }));
 
     const snapshot: Snapshot = {
@@ -3057,6 +3096,7 @@ export class GameEngine extends EventEmitter {
       const current: PublicCurrent = {
         id: currentCategory.id,
         name: currentCategory.name,
+        description: currentCategory.description,
         finalists: finalists.map((f) => this.publicParticipant(f)),
         canVote,
         hasVoted,
@@ -3128,6 +3168,7 @@ export class GameEngine extends EventEmitter {
         gallery.push({
           categoryId: cat.id,
           categoryName: cat.name,
+          categoryDescription: cat.description,
           method: winnersRows[0].method,
           winners: winnersRows.map((w) => this.publicParticipant(w.participant)),
         });

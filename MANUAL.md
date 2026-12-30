@@ -124,7 +124,7 @@ Si dudas, no retrocedas: casi todo se puede resolver avanzando.
 
 1. Exporta los resultados (JSON y CSV).
 2. Copia `data\backups\` a un USB si quieres conservar respaldos.
-3. Si el portátil es prestado o quieres dejar todo limpio: en el panel, **Control → Zona de peligro → Borrar todo** (doble confirmación). Elimina participantes, fotos, respaldos y reinicia el juego; conserva las categorías semilla.
+3. Si el portátil es prestado o quieres dejar todo limpio: en el panel, **Control → Zona de peligro → Borrar todo** (doble confirmación). Elimina participantes, fotos, respaldos y reinicia el juego; restaura las 41 categorías semilla.
 4. Cierra la ventana del servidor.
 5. Recuerda que hay fotos y edades, posiblemente de menores: todo queda solo en el portátil y no debe compartirse.
 

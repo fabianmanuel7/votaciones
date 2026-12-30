@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PHASE_LABELS, type Phase } from '../../../../shared/constants';
+import { CategoryName } from './CategoryName';
 import { CloseIcon, WifiOffIcon } from './Icons';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -215,6 +216,54 @@ export function PhotoFill({
   );
 }
 
+/**
+ * Botón ligero «?» que abre la descripción de una categoría en un modal.
+ * Hereda el color del contexto para funcionar sobre fondos oscuros, claros o de color.
+ */
+export function CategoryDescriptionButton({
+  name,
+  description,
+  className = '',
+  compact = false,
+}: {
+  name: string;
+  description?: string | null;
+  className?: string;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!description) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Ver descripción de ${name}`}
+        aria-haspopup="dialog"
+        title="¿Qué es esta categoría?"
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen(true);
+        }}
+        className={`cat-desc-btn ${compact ? 'cat-desc-btn--sm' : ''} ${className}`}
+      >
+        <span aria-hidden="true">?</span>
+      </button>
+      <Modal open={open} title="¿Qué es esta categoría?" onClose={() => setOpen(false)}>
+        <div className="space-y-4">
+          <p className="font-display text-2xl leading-[1.08] break-words text-ivory">
+            <CategoryName name={name} animated={false} />
+          </p>
+          <p className="text-base leading-relaxed text-ivory/90">{description}</p>
+          <GoldButton fullWidth onClick={() => setOpen(false)}>
+            Entendido
+          </GoldButton>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 /** Encabezado de las pantallas a pantalla completa: título grande y franja de color. */
 export function CartelHeader({
   title,
@@ -222,12 +271,14 @@ export function CartelHeader({
   left,
   right,
   tone = 'pink',
+  description,
 }: {
   title: ReactNode;
   kicker?: ReactNode;
   left: ReactNode;
   right?: ReactNode;
   tone?: 'pink' | 'cyan' | 'yellow' | 'green';
+  description?: { name: string; description?: string | null };
 }) {
   const toneClass = {
     pink: 'bg-pink text-white',
@@ -235,14 +286,24 @@ export function CartelHeader({
     yellow: 'bg-gold text-black',
     green: 'bg-emerald-soft text-black',
   }[tone];
+  const hasDescription = Boolean(description?.description?.trim());
 
   return (
     <div className="shrink-0 safe-top">
       <div className="px-3 pb-2">
-        {kicker && <p className="truncate text-sm font-bold text-sand">{kicker}</p>}
-        <h1 className="font-display text-[clamp(30px,10vw,44px)] leading-[1.05] break-words">
-          {title}
-        </h1>
+        {kicker && <p className="break-words text-sm font-bold text-sand">{kicker}</p>}
+        <div className="flex items-start justify-between gap-2">
+          <h1 className="min-w-0 flex-1 font-display text-[clamp(30px,10vw,44px)] leading-[1.05] break-words">
+            {title}
+          </h1>
+          {hasDescription && description && (
+            <CategoryDescriptionButton
+              name={description.name}
+              description={description.description}
+              className="mt-0.5"
+            />
+          )}
+        </div>
       </div>
       <div
         className={`flex min-h-[40px] items-center justify-between gap-3 px-3 text-sm font-extrabold ${toneClass}`}

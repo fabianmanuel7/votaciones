@@ -1,16 +1,412 @@
 [
-  { "id": "cat-01", "name": "Crack del basket", "voters": "todos", "nominees": "todos", "position": 1, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-02", "name": "Alma de la fiesta", "voters": "todos", "nominees": "todos", "position": 2, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-03", "name": "Rey o reina de la pista de baile", "voters": "todos", "nominees": "todos", "position": 3, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-04", "name": "Comediante del año", "voters": "todos", "nominees": "todos", "position": 4, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-05", "name": "Primero en quedarse dormido", "voters": "todos", "nominees": "todos", "position": 5, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-06", "name": "Chef de la finca", "voters": "todos", "nominees": "todos", "position": 6, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-07", "name": "Siempre llega tarde", "voters": "todos", "nominees": "todos", "position": 7, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-08", "name": "Competitivo nivel final del mundo", "voters": "todos", "nominees": "todos", "position": 8, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-09", "name": "Futura estrella viral", "voters": "jovenes", "nominees": "todos", "position": 9, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-10", "name": "Pegado al celular", "voters": "jovenes", "nominees": "todos", "position": 10, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-11", "name": "Drama del año", "voters": "jovenes", "nominees": "todos", "position": 11, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-12", "name": "Las mejores historias", "voters": "mayores", "nominees": "todos", "position": 12, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-13", "name": "Consejero oficial", "voters": "mayores", "nominees": "todos", "position": 13, "finalistsCount": 6, "enabled": true },
-  { "id": "cat-14", "name": "DJ de la vieja guardia", "voters": "mayores", "nominees": "todos", "position": 14, "finalistsCount": 6, "enabled": true }
+  {
+    "id": "cat-01",
+    "name": "Mejor hermano",
+    "description": "El que siempre te acolita, te resuelve y está firme cuando toca.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 1,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-02",
+    "name": "Mejor hermana",
+    "description": "La cómplice número uno, consejera y apoyo incondicional.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 2,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-03",
+    "name": "El / La alma de la fiesta",
+    "description": "Si no ha llegado, el ambiente no prende; donde entra, se arma la rumba.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 3,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-04",
+    "name": "El / La pro del básquet",
+    "description": "El que manda en la cancha y no falla ni en recocha.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 4,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-05",
+    "name": "El / La profe de básquet",
+    "description": "El que dirige, corrige el tiro y arma la jugada como técnico profesional.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 5,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-06",
+    "name": "El / La cule relajo",
+    "description": "La risa fija de la reunión; todo lo vuelve recocha y no se toma nada tan a pecho.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 6,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-07",
+    "name": "El / La influencer",
+    "description": "No da dos pasos sin grabar historia, selfie o mandar el resumen del evento.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 7,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-08",
+    "name": "El / La fotolente",
+    "description": "El fotógrafo oficial: si no le queda buena la foto a él, no la sube nadie.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 8,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-09",
+    "name": "La drama queen / El drama king",
+    "description": "Con cualquier bobada arma novela de las 8 y hasta merece Óscar.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 9,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-10",
+    "name": "El / La metemono",
+    "description": "Te mete el mono con la edad: aparenta (o jura tener) menos años de los que marca la cédula.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 10,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-11",
+    "name": "El borracho / La borracha",
+    "description": "No le teme al brindis, nunca deja el vaso lleno y siempre pide una solita más.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 11,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-12",
+    "name": "El / La Cantinflas",
+    "description": "Habla diez minutos pa' no decir nada, pero igual termina haciendo reír a todos.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 12,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-13",
+    "name": "El / La que no se pierde ni una",
+    "description": "Invitan a un bautizo, un sancocho o un mandao y dice «ahí estoy» antes de preguntar.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 13,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-14",
+    "name": "El lambón / La lambona",
+    "description": "Campeón en echar flores y caerle bien al que manda pa' sacar tajada.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 14,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-15",
+    "name": "El / La turmas",
+    "description": "El bobito cariñoso de la familia: se despista o cae en todas con tanta inocencia que igual da risa y se le quiere.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 15,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-16",
+    "name": "El querendón / La querendona",
+    "description": "El más detallista, romántico y meloso de la familia.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 16,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-17",
+    "name": "La pinta / El pinta",
+    "description": "Siempre impecable: uñas, cabello y combinación listos hasta pa' ir a la tienda.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 17,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-18",
+    "name": "El / La llave",
+    "description": "El mejor amigo que se guarda los secretos y siempre llega con soluciones.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 18,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-19",
+    "name": "El / La relojito",
+    "description": "Llega tan puntual que muchas veces le toca ayudar a poner las sillas.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 19,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-20",
+    "name": "El / La «ya voy llegando»",
+    "description": "Dice que va a dos cuadras… y todavía no ha salido de la ducha.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 20,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-21",
+    "name": "El psicólogo / La psicóloga",
+    "description": "Suelta el mejor consejo cuando uno está embolatado y siempre sabe qué decir.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 21,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-22",
+    "name": "El relajao / La relajá",
+    "description": "Se cae el techo e igual pregunta si ya está listo el almuerzo.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 22,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-23",
+    "name": "El pelao eterno / La pelá eterna",
+    "description": "Cédula vieja pero actitud y recocha de pelao de veinte.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 23,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-24",
+    "name": "El / La traga-años",
+    "description": "Nadie le cree la edad real; parece que desayuna fuente de la juventud.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 24,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-25",
+    "name": "El / La inventor",
+    "description": "Siempre saca una idea rara, ingeniosa o un truco que a nadie se le ocurrió.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 25,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-26",
+    "name": "El sociable / La habladora",
+    "description": "Conoce a medio barrio y en media hora ya se hizo amigo de toda la fiesta.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 26,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-27",
+    "name": "El patrón / La patrona",
+    "description": "El que inspira, resuelve y saca la cara por todos cuando toca.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 27,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-28",
+    "name": "El / La pelao de corazón",
+    "description": "No importan las velitas del pastel, se apunta a cualquier plan loco.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 28,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-29",
+    "name": "Doña bastantica",
+    "description": "Todo lo rinde al máximo.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 29,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-30",
+    "name": "El / La Toretto",
+    "description": "Maneja como si fuera tarde pal aeropuerto y los huecos no existieran.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 30,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-31",
+    "name": "El / La milusos",
+    "description": "Arregla desde el abanico hasta el Wi-Fi con alambre, cinta y fe.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 31,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-32",
+    "name": "El / La Piolín de WhatsApp",
+    "description": "Manda imágenes con flores, brillos y «bendecido día» todos los días a las 6 a.m.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 32,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-33",
+    "name": "El / La de «en mis tiempos»",
+    "description": "Cualquier charla termina con un «en mis tiempos todo era más bueno y más barato».",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 33,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-34",
+    "name": "El / La del tinto",
+    "description": "Se toma un café hirviendo a las 12 del día aunque haga un calor de 35 grados.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 34,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-35",
+    "name": "El / La de la cantaleta",
+    "description": "Te mete un sermón con tanto amor que te deja pensando todo el fin de semana.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 35,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-36",
+    "name": "El doctor / La doctora de la casa",
+    "description": "Siempre tiene un remedio o menjurje raro pa' curarte lo que sea.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 36,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-37",
+    "name": "El / La disco rayado",
+    "description": "Cuenta la misma anécdota en cada diciembre… y todos nos la volvemos a gozar.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 37,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-38",
+    "name": "El / La de casa abierta",
+    "description": "El anfitrión nato: siempre hay puesto, comida y tinto pa' quien llegue sin avisar.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 38,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-39",
+    "name": "El gringo / La gringa",
+    "description": "La cuota del exterior de la reunión.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 39,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-40",
+    "name": "Mejor tío",
+    "description": "El que te saca de apuros, te alcahuetea los planes y siempre llega con buena onda.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 40,
+    "finalistsCount": 6,
+    "enabled": true
+  },
+  {
+    "id": "cat-41",
+    "name": "Mejor tía",
+    "description": "La que te consiente como nadie, siempre está pendiente de ti y te tapa una que otra cosita.",
+    "voters": "todos",
+    "nominees": "todos",
+    "position": 41,
+    "finalistsCount": 6,
+    "enabled": true
+  }
 ]

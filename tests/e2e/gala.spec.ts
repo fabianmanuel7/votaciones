@@ -184,9 +184,29 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await assertNoHorizontalOverflow(pPage, 'Encuesta 360px');
 
     // Completa las 3 categorías eligiendo 3 candidatos distintos en cada una
-    const categoryNames = ['Alma de la fiesta', 'Futura estrella viral', 'Las mejores historias'];
+    const categoryNames = [
+      'El / La alma de la fiesta',
+      'El / La influencer',
+      'El / La Piolín de WhatsApp',
+    ];
     for (let i = 0; i < categoryNames.length; i++) {
       await expect(pPage.getByRole('heading', { name: categoryNames[i] })).toBeVisible();
+
+      if (i === 0) {
+        // El botón «?» abre la descripción de la categoría sin spoilear nada más.
+        await pPage
+          .getByRole('button', { name: 'Ver descripción de El / La alma de la fiesta' })
+          .click();
+        const descDialog = pPage.getByRole('dialog', { name: '¿Qué es esta categoría?' });
+        await expect(descDialog).toBeVisible();
+        await expect(
+          descDialog.getByText(
+            'Si no ha llegado, el ambiente no prende; donde entra, se arma la rumba.',
+          ),
+        ).toBeVisible();
+        await descDialog.getByRole('button', { name: 'Entendido' }).click();
+        await expect(descDialog).toHaveCount(0);
+      }
 
       const candidateButtons = pPage.getByTestId('candidatos').getByRole('button');
       await expect(candidateButtons.first()).toBeVisible();
@@ -214,7 +234,9 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
 
     // En la encuesta no aparece uno mismo (se comprueba al editar respuestas)
     await pPage.getByRole('button', { name: 'Editar respuestas' }).click();
-    await pPage.getByRole('button', { name: /Alma de la fiesta/ }).click();
+    await pPage
+      .getByRole('button', { name: 'Editar El / La alma de la fiesta' })
+      .click();
     await expect(pPage.getByTestId('candidatos').getByRole('button')).toHaveCount(6);
 
     // Espera a que los bots terminen la encuesta para tener finalistas en las 3 categorías
@@ -228,7 +250,9 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
 
     await aPage.getByRole('button', { name: 'Empezar premiación' }).click();
     await expect(aPage.getByRole('heading', { name: 'Presentación' })).toBeVisible();
-    await expect(pPage.getByRole('heading', { name: 'Alma de la fiesta' })).toBeVisible();
+    await expect(
+      pPage.getByRole('heading', { name: 'El / La alma de la fiesta' }),
+    ).toBeVisible();
   });
 
   test('4. Final 1 (todos): votación, confirmación, desempate forzado y revelación', async () => {
@@ -331,7 +355,7 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
 
   test('5. Final 2 (jóvenes) y Final 3 (mayores: espera sin filtrar edades/grupos) hasta galería FIN', async () => {
     // Categoría jóvenes: participante (22 años) SÍ vota
-    await expect(pPage.getByRole('heading', { name: 'Futura estrella viral' })).toBeVisible();
+    await expect(pPage.getByRole('heading', { name: 'El / La influencer' })).toBeVisible();
     await aPage.getByRole('button', { name: 'Abrir votación' }).click();
 
     const ballotOptions = pPage.locator('button', { hasText: 'Tocar para elegir' });
@@ -347,7 +371,9 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await closeVotingAndReveal(aPage, pPage);
 
     // Categoría mayores: participante (22 años) NO vota y ve mensaje sin edades/grupos
-    await expect(pPage.getByRole('heading', { name: 'Las mejores historias' })).toBeVisible();
+    await expect(
+      pPage.getByRole('heading', { name: 'El / La Piolín de WhatsApp' }),
+    ).toBeVisible();
     await aPage.getByRole('button', { name: 'Abrir votación' }).click();
     await expect(
       pPage.getByRole('heading', { name: 'Esta vez te toca esperar' }),
@@ -367,9 +393,13 @@ test.describe.serial('Flujo completo E2E de Premiación en la Finca', () => {
     await expect(pPage.getByRole('heading', { name: 'Galería de ganadores' })).toBeVisible();
     await pPage.getByRole('button', { name: 'Crear imagen de recuerdo' }).click();
     await expect(pPage.getByAltText('Cartel de ganadores')).toBeVisible();
-    await expect(pPage.getByText('Alma de la fiesta')).toBeVisible();
-    await expect(pPage.getByText('Futura estrella viral')).toBeVisible();
-    await expect(pPage.getByText('Las mejores historias')).toBeVisible();
+    await expect(
+      pPage.getByRole('heading', { name: 'El / La alma de la fiesta' }),
+    ).toBeVisible();
+    await expect(pPage.getByRole('heading', { name: 'El / La influencer' })).toBeVisible();
+    await expect(
+      pPage.getByRole('heading', { name: 'El / La Piolín de WhatsApp' }),
+    ).toBeVisible();
     await assertNoHorizontalOverflow(pPage, 'Galería final 360px');
 
     // Admin en FIN ve enlaces de exportación

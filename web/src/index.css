@@ -252,6 +252,206 @@
   animation: mystery-pulse 1.9s ease-in-out infinite;
 }
 
+/* Nombres de categoría con doble género: «El / La ...» alterna el acento. */
+.cat-name {
+  --cat-active-bg: #ffe600;
+  --cat-active-fg: #000000;
+  --cat-accent: #ffe600;
+}
+
+.cat-name--white {
+  --cat-active-bg: #000000;
+  --cat-active-fg: #ffffff;
+  --cat-accent: #000000;
+}
+
+.cat-name--yellow {
+  --cat-active-bg: #000000;
+  --cat-active-fg: #ffe600;
+  --cat-accent: #000000;
+}
+
+.cat-name--cyan {
+  --cat-active-bg: #000000;
+  --cat-active-fg: #00c2ff;
+  --cat-accent: #000000;
+}
+
+.cat-name--pink {
+  --cat-active-bg: #ffffff;
+  --cat-active-fg: #ff2e88;
+  --cat-accent: #ffffff;
+}
+
+.cat-name__visual {
+  display: inline;
+}
+
+.cat-name__pronouns {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.12em;
+  white-space: nowrap;
+}
+
+.cat-chip {
+  display: inline-block;
+  padding: 0 0.16em;
+  border: 0.06em solid transparent;
+  line-height: 1;
+  transform-origin: center;
+  animation-duration: 2.8s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-delay: var(--cat-delay, 0s);
+}
+
+.cat-chip--a {
+  background-color: var(--cat-active-bg);
+  color: var(--cat-active-fg);
+  border-color: var(--cat-active-bg);
+  opacity: 1;
+  transform: translateY(-0.04em) rotate(-1.5deg);
+  animation-name: cat-chip-a;
+}
+
+.cat-chip--b {
+  background-color: transparent;
+  color: inherit;
+  border-color: currentColor;
+  opacity: 0.5;
+  animation-name: cat-chip-b;
+}
+
+@keyframes cat-chip-a {
+  0%,
+  42%,
+  100% {
+    background-color: var(--cat-active-bg);
+    color: var(--cat-active-fg);
+    border-color: var(--cat-active-bg);
+    opacity: 1;
+    transform: translateY(-0.04em) rotate(-1.5deg);
+  }
+  50%,
+  92% {
+    background-color: transparent;
+    color: inherit;
+    border-color: currentColor;
+    opacity: 0.5;
+    transform: none;
+  }
+}
+
+@keyframes cat-chip-b {
+  0%,
+  42%,
+  100% {
+    background-color: transparent;
+    color: inherit;
+    border-color: currentColor;
+    opacity: 0.5;
+    transform: none;
+  }
+  50%,
+  92% {
+    background-color: var(--cat-active-bg);
+    color: var(--cat-active-fg);
+    border-color: var(--cat-active-bg);
+    opacity: 1;
+    transform: translateY(-0.04em) rotate(1.5deg);
+  }
+}
+
+.cat-variant {
+  display: inline;
+  animation-duration: 2.8s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-delay: var(--cat-delay, 0s);
+}
+
+.cat-variant--a {
+  color: var(--cat-accent);
+  opacity: 1;
+  animation-name: cat-variant-a;
+}
+
+.cat-variant--b {
+  color: inherit;
+  opacity: 0.45;
+  animation-name: cat-variant-b;
+}
+
+@keyframes cat-variant-a {
+  0%,
+  42%,
+  100% {
+    color: var(--cat-accent);
+    opacity: 1;
+  }
+  50%,
+  92% {
+    color: inherit;
+    opacity: 0.45;
+  }
+}
+
+@keyframes cat-variant-b {
+  0%,
+  42%,
+  100% {
+    color: inherit;
+    opacity: 0.45;
+  }
+  50%,
+  92% {
+    color: var(--cat-accent);
+    opacity: 1;
+  }
+}
+
+.cat-slash {
+  opacity: 0.55;
+}
+
+.cat-name--static .cat-chip,
+.cat-name--static .cat-variant {
+  animation: none !important;
+}
+
+/* Botón ligero «?» para ver la descripción de una categoría. */
+.cat-desc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  line-height: 1;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.cat-desc-btn:hover {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.cat-desc-btn:active {
+  transform: scale(0.92);
+}
+
+.cat-desc-btn--sm {
+  border-width: 1.5px;
+  font-size: 1.2rem;
+}
+
 .safe-top {
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }

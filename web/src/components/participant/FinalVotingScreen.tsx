@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import type { Ack, PublicCurrent, PublicParticipant } from '../../../../shared/types';
+import { CategoryName } from '../ui/CategoryName';
 import {
   CartelHeader,
   GalaCard,
@@ -53,7 +54,12 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
         animate={{ opacity: 1 }}
         className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col"
       >
-        <CartelHeader title={current.name} tone="yellow" left="Votación en curso" />
+        <CartelHeader
+          title={<CategoryName name={current.name} />}
+          description={{ name: current.name, description: current.description }}
+          tone="yellow"
+          left="Votación en curso"
+        />
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center safe-bottom">
           <ClockIcon className="h-20 w-20 text-gold" />
           <h2 className="font-display text-5xl leading-[1.05]">Esta vez te toca esperar</h2>
@@ -148,8 +154,9 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col">
       <CartelHeader
-        kicker={hasVoted ? current.name : undefined}
-        title={hasVoted ? 'Voto registrado' : current.name}
+        kicker={hasVoted ? <CategoryName name={current.name} /> : undefined}
+        title={hasVoted ? 'Voto registrado' : <CategoryName name={current.name} />}
+        description={{ name: current.name, description: current.description }}
         tone={hasVoted ? 'yellow' : 'cyan'}
         left={hasVoted ? 'Participantes de esta categoría' : 'Vota por una sola persona'}
         right={hasVoted ? 'En espera' : 'Votación en vivo'}

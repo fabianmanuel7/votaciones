@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type { GameSocketState } from '../../hooks/useGameSocket';
+import { CategoryName } from '../ui/CategoryName';
 import { Avatar, BrandMark, PhaseBadge } from '../ui/GalaUI';
 import { FinalPresentationScreen } from './FinalPresentationScreen';
 import { FinalRevealedScreen } from './FinalRevealedScreen';
@@ -83,7 +84,9 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
       case 'FINAL.CERRADA':
         return (
           <SuspenseScreen
-            eyebrow={snapshot.current?.name ?? 'Votación cerrada'}
+            eyebrow={
+              snapshot.current ? <CategoryName name={snapshot.current.name} /> : 'Votación cerrada'
+            }
             title="Los votos están sellados…"
             message="Prepárate. El ganador se revelará en cualquier momento."
             icon="lock"

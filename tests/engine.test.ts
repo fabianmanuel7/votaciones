@@ -241,14 +241,57 @@ describe('registro, sesión y administración de participantes', () => {
     admin(engine, {
       type: 'category:add',
       name: 'Nueva categoría',
+      description: '  Una descripción con espacios  ',
       voters: 'jovenes',
       nominees: 'grupo',
       finalistsCount: 4,
     });
     let cats = adminSnapshot(engine).categories;
     expect(cats.map((c) => c.name)).toEqual(['Categoría todos', 'Nueva categoría']);
+    expect(cats[1].description).toBe('Una descripción con espacios');
     const created = cats[1];
 
+    // La descripción también viaja al snapshot público.
+    expect(engine.buildSnapshot().categories.find((c) => c.id === created.id)).toMatchObject({
+      name: 'Nueva categoría',
+      description: 'Una descripción con espacios',
+    });
+
+    admin(engine, {
+      type: 'category:update',
+      categoryId: created.id,
+      name: 'Nueva editada',
+      description: 'Descripción editada',
+      voters: 'mayores',
+      nominees: 'todos',
+      finalistsCount: 8,
+      enabled: false,
+    });
+    cats = adminSnapshot(engine).categories;
+    expect(cats[1]).toMatchObject({
+      name: 'Nueva editada',
+      description: 'Descripción editada',
+      voters: 'mayores',
+      nominees: 'todos',
+      finalistsCount: 8,
+      enabled: false,
+      status: 'disabled',
+    });
+    expectEngineError(
+      () =>
+        admin(engine, {
+          type: 'category:update',
+          categoryId: created.id,
+          name: 'Nueva editada',
+          description: 'x'.repeat(301),
+          voters: 'mayores',
+          nominees: 'todos',
+          finalistsCount: 8,
+          enabled: false,
+        }),
+      'INVALID_DESCRIPTION',
+    );
+    // Sin descripción (compatibilidad con comandos antiguos) se conserva la actual.
     admin(engine, {
       type: 'category:update',
       categoryId: created.id,
@@ -258,15 +301,7 @@ describe('registro, sesión y administración de participantes', () => {
       finalistsCount: 8,
       enabled: false,
     });
-    cats = adminSnapshot(engine).categories;
-    expect(cats[1]).toMatchObject({
-      name: 'Nueva editada',
-      voters: 'mayores',
-      nominees: 'todos',
-      finalistsCount: 8,
-      enabled: false,
-      status: 'disabled',
-    });
+    expect(adminSnapshot(engine).categories[1].description).toBe('Descripción editada');
     expectEngineError(
       () =>
         admin(engine, {

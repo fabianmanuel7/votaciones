@@ -13,6 +13,7 @@ import {
   type VoterGroup,
 } from '../../../../shared/constants';
 import type { AdminCategory, AdminCategoryStatus } from '../../../../shared/types';
+import { CategoryName } from '../ui/CategoryName';
 import {
   ConfirmModal,
   DangerButton,
@@ -49,6 +50,7 @@ interface AdminCategoriesSectionProps {
 interface FormState {
   categoryId: string | null;
   name: string;
+  description: string;
   voters: VoterGroup;
   nominees: NomineesRule;
   finalistsCount: number;
@@ -58,6 +60,7 @@ interface FormState {
 const EMPTY_FORM: FormState = {
   categoryId: null,
   name: '',
+  description: '',
   voters: 'todos',
   nominees: 'todos',
   finalistsCount: DEFAULT_FINALISTS_COUNT,
@@ -79,6 +82,7 @@ export function AdminCategoriesSection({
     setModalForm({
       categoryId: cat.id,
       name: cat.name,
+      description: cat.description ?? '',
       voters: cat.voters,
       nominees: cat.nominees,
       finalistsCount: cat.finalistsCount,
@@ -90,6 +94,7 @@ export function AdminCategoriesSection({
     if (!modalForm) return;
     const cleanName = modalForm.name.trim();
     if (cleanName.length < 2) return;
+    const cleanDescription = modalForm.description.trim().slice(0, 300);
     const clampedCount = Math.max(
       MIN_FINALISTS_COUNT,
       Math.min(MAX_FINALISTS, modalForm.finalistsCount),
@@ -100,6 +105,7 @@ export function AdminCategoriesSection({
           type: 'category:update',
           categoryId: modalForm.categoryId,
           name: cleanName,
+          description: cleanDescription,
           voters: modalForm.voters,
           nominees: modalForm.nominees,
           finalistsCount: clampedCount,
@@ -108,6 +114,7 @@ export function AdminCategoriesSection({
       : await onCommand({
           type: 'category:add',
           name: cleanName,
+          description: cleanDescription,
           voters: modalForm.voters,
           nominees: modalForm.nominees,
           finalistsCount: clampedCount,
@@ -157,7 +164,11 @@ export function AdminCategoriesSection({
                       #{idx + 1}
                     </span>
                     <span className="font-display text-base font-bold text-ivory">
-                      {cat.name}
+                      <CategoryName
+                        name={cat.name}
+                        appearance="dark"
+                        delay={-((idx % 6) * 0.42)}
+                      />
                     </span>
                     <span className="rounded-full border border-gold/25 bg-velvet/80 px-2 py-0.5 text-[10px] font-bold uppercase text-gold-bright">
                       {VOTER_GROUP_SHORT_LABELS[cat.voters]}
@@ -166,6 +177,9 @@ export function AdminCategoriesSection({
                       {STATUS_LABELS[cat.status]}
                     </span>
                   </div>
+                  {cat.description && (
+                    <p className="text-xs leading-relaxed text-sand">{cat.description}</p>
+                  )}
                   <p className="text-xs text-sand tabular-nums">
                     Finalistas: {cat.finalistsCount} · Nominables:{' '}
                     {cat.nominees === 'todos' ? 'Todos' : 'Solo el grupo'}
@@ -243,9 +257,30 @@ export function AdminCategoriesSection({
                 required
                 value={modalForm.name}
                 onChange={(e) => setModalForm({ ...modalForm, name: e.target.value })}
-                placeholder="Ej. Alma de la fiesta"
+                placeholder="Ej. El / La alma de la fiesta"
                 className="min-h-[48px] w-full rounded-xl border border-gold/35 bg-obsidian/80 px-3.5 text-base text-ivory"
               />
+            </div>
+
+            <div>
+              <label htmlFor="cat-description" className="mb-1.5 block text-sm font-semibold text-ivory">
+                Descripción{' '}
+                <span className="font-normal text-sand">
+                  (se muestra con el botón ?)
+                </span>
+              </label>
+              <textarea
+                id="cat-description"
+                rows={3}
+                maxLength={300}
+                value={modalForm.description}
+                onChange={(e) => setModalForm({ ...modalForm, description: e.target.value })}
+                placeholder="Ej. Si no ha llegado, el ambiente no prende; donde entra, se arma la rumba."
+                className="min-h-[88px] w-full resize-y rounded-xl border border-gold/35 bg-obsidian/80 px-3.5 py-2.5 text-sm leading-relaxed text-ivory"
+              />
+              <p className="mt-1 text-right text-[11px] text-sand tabular-nums">
+                {modalForm.description.length}/300
+              </p>
             </div>
 
             <div>

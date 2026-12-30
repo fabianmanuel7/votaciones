@@ -71,7 +71,7 @@ Protegido con PIN (sesión de 24 h; cookie `vot_admin`). Tras **5 intentos falli
 - **Personas:** renombrar, corregir edad, quitar y restaurar participantes, aprobar o rechazar recuperaciones de sesión, ver quién falta en la encuesta/votación. En modo prueba: crear/borrar bots y forzar empate.
 - **Categorías:** agregar, editar, mover y borrar (solo en `LOBBY`), definir grupo que vota (`todos`, `jóvenes` ≤25, `mayores` ≥26), regla de nominados (`todos` o solo el grupo) y número de finalistas (1 a 8).
 - **QR y red:** QR de la app (con selector de IP local), QR del WiFi y direcciones.
-- **Zona de peligro** (al final de *Control*): *Borrar todo* con doble confirmación (reinicia participantes, fotos, respaldos y juego; conserva las categorías semilla).
+- **Zona de peligro** (al final de *Control*): *Borrar todo* con doble confirmación (reinicia participantes, fotos, respaldos y juego; restaura las 41 categorías semilla con sus descripciones).
 - **Exportar:** en la fase final, descarga los resultados en JSON o CSV (`/api/admin/export?format=json|csv`).
 
 El panel no muestra puntos de la encuesta ni votos antes de revelar, porque el admin también puede participar como jugador.

@@ -11,7 +11,8 @@ const E2E_ADMIN_PIN = process.env.E2E_ADMIN_PIN || '2468';
 const E2E_SEED: SeedCategory[] = [
   {
     id: 'cat-todos',
-    name: 'Alma de la fiesta',
+    name: 'El / La alma de la fiesta',
+    description: 'Si no ha llegado, el ambiente no prende; donde entra, se arma la rumba.',
     voters: 'todos',
     nominees: 'todos',
     position: 1,
@@ -20,7 +21,8 @@ const E2E_SEED: SeedCategory[] = [
   },
   {
     id: 'cat-jovenes',
-    name: 'Futura estrella viral',
+    name: 'El / La influencer',
+    description: 'No da dos pasos sin grabar historia, selfie o mandar el resumen del evento.',
     voters: 'jovenes',
     nominees: 'todos',
     position: 2,
@@ -29,7 +31,8 @@ const E2E_SEED: SeedCategory[] = [
   },
   {
     id: 'cat-mayores',
-    name: 'Las mejores historias',
+    name: 'El / La Piolín de WhatsApp',
+    description: 'Manda imágenes con flores, brillos y «bendecido día» todos los días a las 6 a.m.',
     voters: 'mayores',
     nominees: 'todos',
     position: 3,

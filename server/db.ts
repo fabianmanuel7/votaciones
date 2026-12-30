@@ -9,6 +9,7 @@ export type Db = Database.Database;
 export interface SeedCategory {
   id: string;
   name: string;
+  description?: string;
   voters: VoterGroup;
   nominees: NomineesRule;
   position: number;
@@ -35,6 +36,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_participant_active_name
 CREATE TABLE IF NOT EXISTS category (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
   voters TEXT NOT NULL DEFAULT 'todos',
   nominees TEXT NOT NULL DEFAULT 'todos',
   position INTEGER NOT NULL,
@@ -135,6 +137,7 @@ export function loadSeedCategories(config: AppConfig): SeedCategory[] {
   return raw.map((c, index) => ({
     id: String(c.id),
     name: String(c.name),
+    description: typeof c.description === 'string' ? c.description : '',
     voters: (['todos', 'jovenes', 'mayores'].includes(c.voters) ? c.voters : 'todos') as VoterGroup,
     nominees: (['todos', 'grupo'].includes(c.nominees) ? c.nominees : 'todos') as NomineesRule,
     position: Number.isFinite(c.position) ? c.position : index + 1,
@@ -146,13 +149,14 @@ export function loadSeedCategories(config: AppConfig): SeedCategory[] {
 export function insertSeedCategories(db: Db, config: AppConfig): void {
   const seed = loadSeedCategories(config);
   const insert = db.prepare(
-    `INSERT INTO category (id, name, voters, nominees, position, finalists_count, enabled)
-     VALUES (@id, @name, @voters, @nominees, @position, @finalistsCount, @enabled)`,
+    `INSERT INTO category (id, name, description, voters, nominees, position, finalists_count, enabled)
+     VALUES (@id, @name, @description, @voters, @nominees, @position, @finalistsCount, @enabled)`,
   );
   for (const c of seed) {
     insert.run({
       id: c.id,
       name: c.name,
+      description: c.description ?? '',
       voters: c.voters,
       nominees: c.nominees,
       position: c.position,
@@ -180,6 +184,14 @@ export function openDatabase(config: AppConfig, options: { fileMustExist?: boole
   }>;
   if (!participantCols.some((col) => col.name === 'victory_audio')) {
     db.exec('ALTER TABLE participant ADD COLUMN victory_audio TEXT');
+  }
+
+  // Migración segura para bases creadas antes de añadir la descripción de categoría.
+  const categoryCols = db.prepare('PRAGMA table_info(category)').all() as Array<{
+    name: string;
+  }>;
+  if (!categoryCols.some((col) => col.name === 'description')) {
+    db.exec("ALTER TABLE category ADD COLUMN description TEXT NOT NULL DEFAULT ''");
   }
 
   const categoryCount = (db.prepare('SELECT COUNT(*) AS n FROM category').get() as { n: number }).n;

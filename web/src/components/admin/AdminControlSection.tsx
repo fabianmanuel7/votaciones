@@ -17,6 +17,7 @@ import type {
 } from '../../../../shared/types';
 import { getExportUrl } from '../../lib/api';
 import { useServerClock } from '../../hooks/useServerClock';
+import { CategoryName } from '../ui/CategoryName';
 import {
   Avatar,
   ConfirmModal,
@@ -79,6 +80,7 @@ export type AdminCommandDraft =
   | {
       type: 'category:add';
       name: string;
+      description?: string;
       voters: AdminCategory['voters'];
       nominees: AdminCategory['nominees'];
       finalistsCount: number;
@@ -87,6 +89,7 @@ export type AdminCommandDraft =
       type: 'category:update';
       categoryId: string;
       name: string;
+      description?: string;
       voters: AdminCategory['voters'];
       nominees: AdminCategory['nominees'];
       finalistsCount: number;
@@ -453,7 +456,7 @@ export function AdminControlSection({
                 Categoría activa
               </p>
               <p className="font-display text-sm font-bold text-ivory">
-                {currentCategory.name}
+                <CategoryName name={currentCategory.name} />
               </p>
               <p className="text-[11px] text-gold-bright">
                 Votan: {VOTER_GROUP_SHORT_LABELS[currentCategory.voters]}
@@ -726,7 +729,9 @@ export function AdminControlSection({
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-gold/22 bg-obsidian/60 p-3.5"
                 >
                   <div className="min-w-0 space-y-1">
-                    <p className="font-display text-base font-bold text-ivory">{cat.name}</p>
+                    <p className="font-display text-base font-bold text-ivory">
+                      <CategoryName name={cat.name} />
+                    </p>
                     <p className="text-xs text-sand">
                       {cat.finalists.length === 0
                         ? 'Sin finalistas (se saltará)'
@@ -896,7 +901,9 @@ export function AdminControlSection({
               }}
               className="flex min-h-[54px] w-full items-center justify-between gap-3 rounded-2xl border border-gold/25 bg-obsidian/70 px-4 py-2.5 text-left hover:border-gold/60"
             >
-              <span className="font-display text-sm font-bold text-ivory">{cat.name}</span>
+              <span className="font-display text-sm font-bold text-ivory">
+                <CategoryName name={cat.name} />
+              </span>
               <span className="shrink-0 text-xs font-semibold text-gold-bright">
                 {VOTER_GROUP_SHORT_LABELS[cat.voters]}
               </span>

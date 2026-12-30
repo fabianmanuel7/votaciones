@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { WINNER_METHOD_LABELS } from '../../../../shared/constants';
 import type { PublicCurrent, PublicParticipant, PublicRevealed } from '../../../../shared/types';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { CategoryName } from '../ui/CategoryName';
 import { Avatar, CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
 import { CrownIcon, StopIcon, TrophyIcon, VolumeIcon } from '../ui/Icons';
 
@@ -231,7 +232,9 @@ export function FinalRevealedScreen({
               <TrophyIcon className="h-16 w-16" />
             )}
           </motion.div>
-          <p className="text-base font-bold text-sand">{current?.name ?? 'Resultado final'}</p>
+          <p className="text-base font-bold text-sand">
+            {current ? <CategoryName name={current.name} /> : 'Resultado final'}
+          </p>
           <h1 className="font-display text-5xl leading-[1.05]">
             {tb ? 'Abriendo resultados…' : 'Y el ganador es…'}
           </h1>
@@ -253,7 +256,12 @@ export function FinalRevealedScreen({
   return (
     <div className="mx-auto w-full max-w-lg flex-1 pb-4 safe-bottom">
       <CartelHeader
-        title={current?.name ?? 'Categoría premiada'}
+        title={
+          current ? <CategoryName name={current.name} /> : 'Categoría premiada'
+        }
+        description={
+          current ? { name: current.name, description: current.description } : undefined
+        }
         tone={bannerTone}
         left={bannerLabel}
         right={<span className="text-xs">{WINNER_METHOD_LABELS[revealed.method]}</span>}

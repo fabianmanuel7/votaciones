@@ -15,8 +15,10 @@ import {
   setSurveyDraft,
   type PartialSurveyDraft,
 } from '../../lib/storage';
+import { CategoryName } from '../ui/CategoryName';
 import {
   CartelHeader,
+  CategoryDescriptionButton,
   GalaCard,
   GoldButton,
   InlineAlert,
@@ -340,30 +342,46 @@ export function SurveyScreen({
             {categories.map((cat, idx) => {
               const done = submittedSet.has(cat.id);
               return (
-                <button
+                <div
                   key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategoryId(cat.id);
-                    setShowOverview(false);
-                  }}
-                  className="flex min-h-[56px] w-full items-center gap-3 bg-white pr-3 text-left text-black"
+                  className="flex min-h-[60px] w-full items-stretch bg-white pr-1 text-black"
                 >
-                  <span
-                    className={`font-display flex w-12 shrink-0 items-center justify-center self-stretch text-xl tabular-nums ${
-                      done ? 'bg-emerald-soft' : 'bg-gold'
-                    }`}
+                  <button
+                    type="button"
+                    aria-label={`${done ? 'Editar' : 'Responder'} ${cat.name}`}
+                    onClick={() => {
+                      setSelectedCategoryId(cat.id);
+                      setShowOverview(false);
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-3 pr-2 text-left active:bg-black/5"
                   >
-                    {done ? <CheckIcon className="h-5 w-5" /> : idx + 1}
-                  </span>
-                  <span className="font-display min-w-0 flex-1 truncate py-2 text-xl">
-                    {cat.name}
-                  </span>
-                  <span className="shrink-0 text-xs font-bold text-black/60">
-                    {done ? 'Editar' : 'Pendiente'}
-                  </span>
-                  <ChevronRightIcon className="h-4 w-4 shrink-0" />
-                </button>
+                    <span
+                      className={`font-display flex w-12 shrink-0 items-center justify-center self-stretch text-xl tabular-nums ${
+                        done ? 'bg-emerald-soft' : 'bg-gold'
+                      }`}
+                    >
+                      {done ? <CheckIcon className="h-5 w-5" /> : idx + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 py-2">
+                      <CategoryName
+                        name={cat.name}
+                        appearance="white"
+                        delay={-((idx % 6) * 0.42)}
+                        className="font-display block text-xl leading-[1.05] break-words"
+                      />
+                      <span className="mt-0.5 block text-[10px] font-extrabold uppercase tracking-wide text-black/60">
+                        {done ? 'Editar' : 'Pendiente'}
+                      </span>
+                    </span>
+                    <ChevronRightIcon className="h-4 w-4 shrink-0" />
+                  </button>
+                  <CategoryDescriptionButton
+                    name={cat.name}
+                    description={cat.description}
+                    compact
+                    className="my-auto mr-0.5"
+                  />
+                </div>
               );
             })}
           </div>
@@ -378,7 +396,8 @@ export function SurveyScreen({
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col">
       <CartelHeader
-        title={currentCategory.name}
+        title={<CategoryName name={currentCategory.name} />}
+        description={{ name: currentCategory.name, description: currentCategory.description }}
         tone={justSavedMsg ? 'cyan' : 'pink'}
         left={justSavedMsg ?? (alreadySubmitted ? 'Ya enviada, puedes cambiarla' : 'Toca tres, en orden')}
         right={

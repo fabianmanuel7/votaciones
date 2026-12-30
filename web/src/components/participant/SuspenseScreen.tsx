@@ -9,7 +9,7 @@ export function SuspenseScreen({
   icon = 'sparkles',
   children,
 }: {
-  eyebrow: string;
+  eyebrow: ReactNode;
   title: string;
   message: string;
   icon?: 'sparkles' | 'lock';
