@@ -314,6 +314,7 @@ export function AdminApp({ game }: { game: GameSocketState }) {
           <AdminQrSection
             addresses={admin.network.addresses}
             port={admin.network.port}
+            publicUrl={admin.network.publicUrl}
           />
         )}
       </main>

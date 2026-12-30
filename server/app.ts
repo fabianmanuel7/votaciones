@@ -79,7 +79,9 @@ function errorPayload(err: unknown): { status: number; body: { error: string; me
 
 export async function buildApp(config: AppConfig, options: BuildAppOptions = {}): Promise<BuiltApp> {
   const engine = options.engine ?? new GameEngine(config);
-  const app = Fastify({ logger: false, bodyLimit: 1_000_000 });
+  // Confía en X-Forwarded-For solo desde loopback (cloudflared local), para que
+  // el bloqueo por intentos de PIN use la IP real del visitante y no una sola compartida.
+  const app = Fastify({ logger: false, bodyLimit: 1_000_000, trustProxy: 'loopback' });
 
   await app.register(cookie);
   await app.register(multipart, {

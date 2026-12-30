@@ -656,9 +656,9 @@ describe('cántico de victoria', () => {
     expect(whole.headers.get('accept-ranges')).toBe('bytes');
     const size = (await whole.arrayBuffer()).byteLength;
     expect(whole.headers.get('content-length')).toBe(String(size));
-    // recortado a 10 s: ~160 KB a 128 kbps
-    expect(size).toBeGreaterThan(100_000);
-    expect(size).toBeLessThan(200_000);
+    // recortado a 3,5 s: ~56 KB a 128 kbps
+    expect(size).toBeGreaterThan(35_000);
+    expect(size).toBeLessThan(85_000);
 
     const part = await fetch(url, { headers: { Range: 'bytes=0-1' } });
     expect(part.status).toBe(206);

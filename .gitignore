@@ -1,6 +1,8 @@
 node_modules/
 dist/
 data/
+tools/
+release/
 test-results/
 playwright-report/
 .vite/

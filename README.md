@@ -16,7 +16,16 @@ Todo corre en un solo proceso Node en un portátil Windows conectado a un router
 - Node.js 24 y npm. Solo se necesita internet **una vez**, para instalar dependencias y compilar (incluye descargar `ffmpeg`, que convierte los cánticos).
 - Un router WiFi (puede no tener internet) y celulares con navegador moderno.
 
-## Instalación (una sola vez, con internet)
+## Paquete listo (release de GitHub)
+
+En **[Releases](https://github.com/fabianmanuel7/votaciones/releases)** descarga `premiacion-finca-v1.0.0.zip`. Ya trae `dist/` compilado, `node_modules/` (incluido `ffmpeg` para los cánticos) y `cloudflared.exe`; **no necesita internet para instalar**.
+
+1. Instala **Node.js 24 LTS** en el portátil (único requisito).
+2. Descomprime el ZIP, por ejemplo en `C:\Premiacion`.
+3. Ejecuta **`cambiar-pin.bat`** y define el PIN del panel (sin internet).
+4. Ya puedes usar **`iniciar.bat`** (evento real, router local) o **`iniciar-pruebas.bat`** (ensayo).
+
+## Instalación desde el código (opcional, una sola vez, con internet)
 
 1. Instala Node.js 24 LTS si no lo tienes.
 2. Ejecuta **`instalar.bat`** (doble clic). Hace todo esto:
@@ -33,14 +42,18 @@ npm run build
 npm run setup -- --pin 1234
 ```
 
-Si nunca ejecutas `setup`, el PIN por defecto del panel es **`2468`**. Cámbialo antes del evento.
+Si nunca ejecutas `setup`, el PIN por defecto del panel es **`2468`**. Cámbialo antes del evento (también puedes usar `cambiar-pin.bat`, que no necesita internet).
 
 Si ya la tenías instalada y actualizas el código, repite `npm install` y `npm run build` **con internet**. Si al arrancar aparece el aviso de que falta `ffmpeg`, los cánticos no se podrán guardar: vuelve a ejecutar `npm install`.
 
 ## Uso durante el evento (sin internet)
 
-- **`iniciar.bat`** (evento real): abre el servidor en una ventana y el panel `/admin` en el navegador. No cierres la ventana del servidor mientras dure el evento; si se cierra, vuelve a abrirlo y todo continúa donde estaba.
+- **`iniciar.bat`** (evento real, **modo offline con el router**): abre el servidor en una ventana y el panel `/admin` en el navegador. No cierres la ventana del servidor mientras dure el evento; si se cierra, vuelve a abrirlo y todo continúa donde estaba. Funciona sin internet; los celulares entran por el WiFi del router con el QR local.
 - **`iniciar-pruebas.bat`** (ensayo / modo prueba): igual pero con base de datos separada en `data/pruebas/` y puerto `3100`, para no mezclar el ensayo con el evento.
+- **`iniciar-con-internet.bat`** (opcional, si llega a haber internet en la finca): arranca el servidor normal y abre un **túnel de Cloudflare** (`cloudflared.exe` ya viene en el ZIP). Muestra una URL pública `https://…trycloudflare.com`, su QR en la terminal y la agrega como opción en el panel (*QR y red*). El modo local con el router sigue funcionando al mismo tiempo. Si no hay internet, el script avisa y el servidor local queda disponible para usar `iniciar.bat`.
+  - Túnel rápido (por defecto): no requiere cuenta; la URL cambia cada vez que se reinicia el túnel.
+  - Túnel nombrado (opcional, URL fija): pon el token en `data/cloudflare-tunnel.txt` (o variable `CLOUDFLARE_TUNNEL_TOKEN`) y la URL pública en `data/cloudflare-url.txt` (o `CLOUDFLARE_PUBLIC_URL`), con el túnel apuntando a `http://localhost:3000` en el panel de Cloudflare.
+  - **Importante:** antes de exponerlo a internet, cambia el PIN con `cambiar-pin.bat` (no dejes el `2468` por defecto). El túnel solo reenvía tráfico a este servidor; las fotos y datos siguen en el portátil.
 
 Direcciones locales (por defecto, puerto configurable en `data/config.json`):
 
@@ -99,10 +112,11 @@ El panel no muestra puntos de la encuesta ni votos antes de revelar, porque el a
 shared/     Tipos, constantes, reglas de puntos y protocolo Socket.IO (cliente y servidor)
 server/     Fastify + Socket.IO + SQLite: config, db, logic, engine, realtime, bots, app, index, seed
 web/        Cliente React/Vite/Tailwind (participantes y panel admin)
-scripts/    setup.mjs (PIN/puertos) y open-admin.mjs (espera al servidor y abre el panel)
+scripts/    setup.mjs (PIN/puertos), open-admin.mjs, cloudflare-tunnel.mjs, empaquetar.mjs
+tools/      cloudflared.exe descargado (no va en git; sí en el ZIP del release)
 tests/      Vitest (logic, engine, server, load) y E2E Playwright en tests/e2e/
 docs/       PLAN.md, UI_BRIEF.md, UI_UX.md
-*.bat       instalar.bat, iniciar.bat, iniciar-pruebas.bat
+*.bat       instalar.bat, iniciar.bat, iniciar-pruebas.bat, iniciar-con-internet.bat, cambiar-pin.bat
 ```
 
 ## Configuración por variables de entorno (opcional)
@@ -116,6 +130,9 @@ docs/       PLAN.md, UI_BRIEF.md, UI_UX.md
 | `TEST_MODE=1` | Modo prueba (equivale a `--test`) |
 | `PLAYWRIGHT_EXECUTABLE_PATH` | Chromium alternativo para E2E |
 | `E2E_PORT` / `E2E_ADMIN_PIN` | Puerto y PIN del servidor de pruebas E2E (por defecto `3199` / `2468`) |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Token de un túnel nombrado de Cloudflare (opcional; si falta usa túnel rápido) |
+| `CLOUDFLARE_PUBLIC_URL` | URL pública del túnel nombrado para mostrarla en el panel (opcional) |
+| `CLOUDFLARED_PATH` | Ruta alternativa a `cloudflared.exe` (opcional) |
 
 ## Pruebas
 

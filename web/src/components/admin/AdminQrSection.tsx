@@ -18,12 +18,30 @@ function escapeWifiValue(value: string): string {
 export function AdminQrSection({
   addresses,
   port,
+  publicUrl,
 }: {
   addresses: AdminNetworkAddress[];
   port: number;
+  publicUrl?: string;
 }) {
-  const [selectedAddress, setSelectedAddress] = useState<string>(() =>
-    addresses[0]?.address ?? window.location.hostname,
+  const options = useMemo(() => {
+    const list = addresses.map((item) => ({
+      value: item.address,
+      label: `${item.name} — ${item.address}`,
+      url: `http://${item.address}:${port}`,
+    }));
+    if (publicUrl) {
+      list.push({
+        value: '__tunnel__',
+        label: `Túnel Cloudflare (internet) — ${publicUrl}`,
+        url: publicUrl,
+      });
+    }
+    return list;
+  }, [addresses, port, publicUrl]);
+
+  const [selectedValue, setSelectedValue] = useState<string>(
+    () => options[0]?.value ?? window.location.hostname,
   );
   const [appQrUrl, setAppQrUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
@@ -34,15 +52,16 @@ export function AdminQrSection({
   const [wifiQrUrl, setWifiQrUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (addresses.length > 0 && !addresses.some((a) => a.address === selectedAddress)) {
-      setSelectedAddress(addresses[0].address);
+    if (options.length > 0 && !options.some((item) => item.value === selectedValue)) {
+      setSelectedValue(options[0].value);
     }
-  }, [addresses, selectedAddress]);
+  }, [options, selectedValue]);
 
   const appUrl = useMemo(() => {
-    const host = selectedAddress.trim() || window.location.hostname;
-    return `http://${host}:${port}`;
-  }, [selectedAddress, port]);
+    const selected = options.find((item) => item.value === selectedValue);
+    if (selected) return selected.url;
+    return `http://${selectedValue.trim() || window.location.hostname}:${port}`;
+  }, [options, selectedValue, port]);
 
   useEffect(() => {
     let active = true;
@@ -126,20 +145,20 @@ export function AdminQrSection({
             </h4>
           </div>
 
-          {addresses.length > 1 && (
+          {options.length > 1 && (
             <div className="no-print text-left">
               <label htmlFor="ip-select" className="mb-1 block text-xs font-semibold text-sand">
-                Adaptador / IP local
+                Adaptador / IP local o túnel público
               </label>
               <select
                 id="ip-select"
-                value={selectedAddress}
-                onChange={(e) => setSelectedAddress(e.target.value)}
+                value={selectedValue}
+                onChange={(e) => setSelectedValue(e.target.value)}
                 className="min-h-[48px] w-full rounded-xl border border-gold/35 bg-obsidian/80 px-3 text-sm text-ivory"
               >
-                {addresses.map((item) => (
-                  <option key={`${item.name}-${item.address}`} value={item.address}>
-                    {item.name} — {item.address}
+                {options.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
                   </option>
                 ))}
               </select>

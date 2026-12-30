@@ -7,10 +7,11 @@ Guía práctica para el día de la premiación. Léela completa antes, haz al me
 ## 1. Una semana antes (en casa, con internet)
 
 1. Instala **Node.js 24 LTS** en el portátil del evento.
-2. Copia la carpeta del proyecto al portátil.
-3. Ejecuta **`instalar.bat`** y define un **PIN del panel** de 4 a 8 dígitos. Anótalo en un papel; no se puede recuperar (si se olvida, se define otro con `npm run setup -- --pin NUEVO`).
+2. Descarga el paquete listo desde **GitHub → Releases** (`premiacion-finca-v1.0.0.zip`) y descomprímelo en el portátil (por ejemplo `C:\Premiacion`). Ya incluye `dist\`, `node_modules\` (con `ffmpeg`) y `cloudflared.exe`, así que **no necesitas internet para instalar**.
+   - Alternativa si trabajas desde el código con internet: copia el proyecto y ejecuta **`instalar.bat`**.
+3. Ejecuta **`cambiar-pin.bat`** y define un **PIN del panel** de 4 a 8 dígitos. Anótalo en un papel; no se puede recuperar (si se olvida, se define otro con `cambiar-pin.bat` o `npm run setup -- --pin NUEVO`).
 4. Comprueba que `dist\` y `node_modules\` existen.
-5. Opcional: ejecuta `npm test` y `npm run test:e2e` para confirmar que todo está sano (requiere haber compilado antes).
+5. Opcional (si tienes el código y internet): ejecuta `npm test` y `npm run test:e2e` para confirmar que todo está sano (requiere haber compilado antes).
 6. Haz un ensayo con **`iniciar-pruebas.bat`**: registra 2 o 3 celulares, crea bots en el panel, completa encuesta y premiación, fuerza un empate y juega el desempate. El modo prueba usa `data\pruebas\` y no toca el evento real.
 7. Al terminar el ensayo, borra los datos de prueba (el propio ensayo o *Borrar todo*, al final de la pestaña **Control**, en modo prueba).
 
@@ -49,6 +50,22 @@ Guía práctica para el día de la premiación. Léela completa antes, haz al me
 
 > **Consejo para los invitados:** que conecten primero al WiFi, acepten “seguir conectado sin internet” si el celular lo pregunta y, si la página no carga, que **apaguen los datos móviles** (muchos celulares prefieren los datos cuando el WiFi no tiene internet).
 
+### Si llega a haber internet en la finca (opcional: túnel Cloudflare)
+
+El modo normal sigue siendo el del router, **sin internet**. Si en el lugar aparece señal (WiFi con internet o datos móviles compartidos al portátil), puedes abrir además una URL pública para invitados que no estén en el WiFi local:
+
+1. Asegúrate de haber cambiado el PIN con `cambiar-pin.bat` (no uses el `2468` por defecto en internet).
+2. Haz doble clic en **`iniciar-con-internet.bat`**. Arranca el mismo servidor y abre un túnel de Cloudflare (el `cloudflared.exe` ya viene dentro del ZIP; no hay que instalar nada).
+3. En la ventana del túnel aparece la **URL pública** `https://algo.trycloudflare.com` y su **QR**. También puedes verla en el panel, pestaña **QR y red**, en el selector de la app como *Túnel Cloudflare (internet)* para imprimir su QR.
+4. Los invitados en el WiFi local pueden seguir usando el QR local; los que estén en datos móviles u otra red usan la URL pública. Ambos ven la misma partida en vivo.
+5. Deja la ventana del túnel abierta; si la cierras, solo se corta la URL pública y el servidor local sigue funcionando. Si se cae el internet, el juego local con el router continúa.
+
+Notas:
+
+- El túnel rápido no necesita cuenta y cambia de URL cada vez que se reinicia. Si quieres URL fija, crea un túnel nombrado en Cloudflare, apunta su servicio a `http://localhost:3000`, guarda el token en `data\cloudflare-tunnel.txt` y la URL en `data\cloudflare-url.txt` (o usa las variables `CLOUDFLARE_TUNNEL_TOKEN` y `CLOUDFLARE_PUBLIC_URL`).
+- Para descargar `cloudflared.exe` por primera vez hace falta internet; por eso ya viene incluido en el ZIP del release.
+- Las fotos, edades y datos siguen guardándose solo en el portátil; el túnel únicamente reenvía el tráfico de la app.
+
 ## 5. Antes de abrir el registro
 
 - [ ] En el panel, revisa **Categorías**: nombres, grupo que vota (`Todos`, `Jóvenes ≤25`, `Mayores ≥26`), quién puede ser nominado y número de finalistas (1 a 8, por defecto 6). Solo se pueden editar en el lobby.
@@ -75,7 +92,7 @@ El panel muestra en todo momento la fase actual, el siguiente paso, cuántos han
 ### Recomendaciones durante las fases
 
 - **Sonido:** conecta a un parlante el equipo desde el que manejas el panel, con el volumen arriba. Si la barra amarilla dice “Toca para que suene”, pulsa **Reproducir**. Pruébalo en el ensayo.
-- **Cántico:** al registrarse, “Grabar mi cántico” abre la cámara; se graban celebrando y la app se queda solo con el sonido (máximo 10 s).
+- **Cántico:** al registrarse, “Grabar mi cántico” abre la cámara; se graban celebrando y la app se queda solo con el sonido (máximo 3,5 s).
 
 - **Registro:** si alguien repite nombre, el sistema le pide un apodo. Si la foto sale girada o falla, que repita la foto antes de continuar.
 - **Encuesta:** se puede cerrar aunque falte gente; cuentan las categorías ya enviadas. Quien no terminó no suma puntos.
@@ -132,6 +149,7 @@ Si dudas, no retrocedas: casi todo se puede resolver avanzando.
 
 - [ ] Instalar todo en casa y correr `iniciar.bat` una vez sin internet.
 - [ ] Llevar portátil, cargador, router, extensión eléctrica y uno o dos cargadores de celular.
+- [ ] Llevar el ZIP del release descomprimido y probado (y una copia en USB por si acaso).
 - [ ] Poner el router en un punto central y alto, y probar la señal donde estará la gente.
 - [ ] Red de Windows marcada como privada y Node.js permitido en el firewall.
 - [ ] Aislamiento de clientes desactivado en el router; IP del portátil reservada.
@@ -141,3 +159,4 @@ Si dudas, no retrocedas: casi todo se puede resolver avanzando.
 - [ ] Mostrar el QR del WiFi y después el de la app. Se pueden imprimir.
 - [ ] Pedir que acepten “seguir conectado sin internet”. Si la página no carga, apagar los datos móviles.
 - [ ] Ensayo completo hecho en casa con el router sin internet y varios celulares (incluido un iPhone si es posible).
+- [ ] Opcional: probar `iniciar-con-internet.bat` con internet y confirmar que aparece la URL pública y su QR en **QR y red** (si no hay internet en la finca, no hace falta).

@@ -6,7 +6,7 @@ import path from 'node:path';
 import ffmpegStatic from 'ffmpeg-static';
 import { EngineError } from './engine';
 
-export const MAX_CHANT_SECONDS = 10;
+export const MAX_CHANT_SECONDS = 3.5;
 
 const ffmpegPath = process.env.FFMPEG_PATH || (ffmpegStatic as unknown as string | null) || 'ffmpeg';
 
@@ -24,7 +24,7 @@ function run(args: string[]): Promise<void> {
 
 /**
  * Convierte lo que mande el celular (audio o video) en un MP3 corto que
- * suena en cualquier equipo: máximo 10 s, mono y con el volumen nivelado.
+ * suena en cualquier equipo: máximo 3,5 s, mono y con el volumen nivelado.
  */
 export async function toChantMp3(input: Buffer): Promise<Buffer> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'cantico-'));

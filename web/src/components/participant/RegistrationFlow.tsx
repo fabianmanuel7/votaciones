@@ -41,8 +41,9 @@ interface SelectedAudio {
   previewUrl: string;
 }
 
-const MAX_CHANT_SECONDS = 10;
-// Los videos de la cámara pesan bastante; el servidor solo guarda 10 s de sonido.
+const MAX_CHANT_SECONDS = 3.5;
+const MAX_CHANT_LABEL = MAX_CHANT_SECONDS.toFixed(1).replace('.', ',');
+// Los videos de la cámara pesan bastante; el servidor solo guarda 3,5 s de sonido.
 const MAX_AUDIO_BYTES = 80 * 1024 * 1024;
 
 function canRecordInBrowser(): boolean {
@@ -344,14 +345,16 @@ export function RegistrationFlow({
 
       const started = Date.now();
       recordTimerRef.current = window.setInterval(() => {
-        const elapsed = Math.floor((Date.now() - started) / 1000);
-        setRecordSeconds(Math.min(MAX_CHANT_SECONDS, elapsed));
-        if (elapsed >= MAX_CHANT_SECONDS) {
+        const elapsedMs = Date.now() - started;
+        setRecordSeconds(
+          Math.min(MAX_CHANT_SECONDS, Math.floor(elapsedMs / 100) / 10),
+        );
+        if (elapsedMs >= MAX_CHANT_SECONDS * 1000) {
           if (recorder.state !== 'inactive') {
             recorder.stop();
           }
         }
-      }, 250);
+      }, 100);
     } catch {
       stopActiveRecording();
       setError('No pudimos acceder al micrófono. Puedes subir una nota de voz o continuar sin audio.');
@@ -372,7 +375,7 @@ export function RegistrationFlow({
     if (audioInputRef.current) audioInputRef.current.value = '';
     if (videoInputRef.current) videoInputRef.current.value = '';
     if (file.size > MAX_AUDIO_BYTES) {
-      setError('Ese archivo pesa demasiado. Graba uno de unos 10 segundos.');
+      setError('Ese archivo pesa demasiado. Graba uno de unos 3,5 segundos.');
       return;
     }
     const ext = file.name.includes('.')
@@ -747,7 +750,7 @@ export function RegistrationFlow({
                     Tu cántico de victoria
                   </h2>
                   <p className="text-sm leading-relaxed text-sand">
-                    Grábate celebrando, máximo {MAX_CHANT_SECONDS} segundos. Si ganas una categoría,
+                    Grábate celebrando, máximo {MAX_CHANT_LABEL} segundos. Si ganas una categoría,
                     suena en el parlante cuando te revelen.
                   </p>
                 </div>
@@ -774,7 +777,7 @@ export function RegistrationFlow({
                 <div className="flex flex-col items-center gap-3">
                   {recording && (
                     <p className="font-display text-2xl text-ivory tabular-nums">
-                      Grabando… 0:{String(recordSeconds).padStart(2, '0')} / 0:{MAX_CHANT_SECONDS}
+                      Grabando… {recordSeconds.toFixed(1).replace('.', ',')} s / {MAX_CHANT_LABEL} s
                     </p>
                   )}
 

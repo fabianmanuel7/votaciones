@@ -271,6 +271,8 @@ export interface AdminSnapshot {
   network: {
     addresses: AdminNetworkAddress[];
     port: number;
+    /** URL pública del túnel Cloudflare si está activo. */
+    publicUrl?: string;
   };
   testMode: boolean;
   pendingCategoryIds: string[];

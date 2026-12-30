@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -699,6 +700,28 @@ export class GameEngine extends EventEmitter {
     addresses.sort((a, b) => a.name.localeCompare(b.name) || a.address.localeCompare(b.address));
     if (addresses.length === 0) addresses.push({ name: 'localhost', address: '127.0.0.1' });
     return addresses;
+  }
+
+  /** URL del túnel Cloudflare activo (lo escribe scripts/cloudflare-tunnel.mjs). */
+  private getPublicTunnelUrl(): string | undefined {
+    try {
+      const file = path.join(this.config.dataDir, 'tunel.json');
+      if (!existsSync(file)) return undefined;
+      const parsed = JSON.parse(readFileSync(file, 'utf8')) as { url?: unknown; pid?: unknown };
+      if (typeof parsed.url !== 'string' || !/^https:\/\/[^\s]+$/i.test(parsed.url)) {
+        return undefined;
+      }
+      if (typeof parsed.pid === 'number') {
+        try {
+          process.kill(parsed.pid, 0);
+        } catch {
+          return undefined;
+        }
+      }
+      return parsed.url.replace(/\/+$/, '');
+    } catch {
+      return undefined;
+    }
   }
 
   private isNewParticipant(row: ParticipantRow, state: GameStateRow, data: StateData): boolean {
@@ -2959,6 +2982,7 @@ export class GameEngine extends EventEmitter {
       network: {
         addresses: this.getNetworkAddresses(),
         port: this.config.port,
+        publicUrl: this.getPublicTunnelUrl(),
       },
       testMode: this.config.testMode,
       pendingCategoryIds,
