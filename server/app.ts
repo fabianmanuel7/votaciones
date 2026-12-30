@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { ADMIN_COOKIE, PARTICIPANT_COOKIE, PARTICIPANT_COOKIE_MS } from '../shared/constants';
 import { BotManager } from './bots';
 import type { AppConfig } from './config';
-import { toChantMp3 } from './audio';
+import { toChantMp3, toIntroMp3 } from './audio';
 import { EngineError, GameEngine } from './engine';
 import { attachRealtime, type RealtimeHandle } from './realtime';
 
@@ -91,8 +91,8 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
       fields: 10,
       // Los videos del cántico pesan bastante; la foto se valida aparte.
       fileSize: 80 * 1024 * 1024,
-      files: 3,
-      parts: 14,
+      files: 4,
+      parts: 16,
     },
   });
 
@@ -115,6 +115,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     let photo: Buffer | null = null;
     let thumb: Buffer | null = null;
     let audio: { buffer: Buffer; mimeType?: string; filename?: string } | null = null;
+    let introAudio: { buffer: Buffer; mimeType?: string; filename?: string } | null = null;
     try {
       const parts = req.parts();
       for await (const part of parts) {
@@ -124,6 +125,8 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
           else if (part.fieldname === 'thumb') thumb = buffer;
           else if (part.fieldname === 'audio' && buffer.length > 0) {
             audio = { buffer, mimeType: part.mimetype, filename: part.filename };
+          } else if (part.fieldname === 'introAudio' && buffer.length > 0) {
+            introAudio = { buffer, mimeType: part.mimetype, filename: part.filename };
           }
         } else if (typeof part.value === 'string') {
           fields[part.fieldname] = part.value;
@@ -146,12 +149,20 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
           filename: 'cantico.mp3',
         };
       }
+      if (introAudio) {
+        introAudio = {
+          buffer: await toIntroMp3(introAudio.buffer),
+          mimeType: 'audio/mpeg',
+          filename: 'presentacion.mp3',
+        };
+      }
       const result = engine.registerParticipant({
         name,
         age,
         photo: photo ?? Buffer.alloc(0),
         thumb: thumb ?? Buffer.alloc(0),
         audio,
+        introAudio,
       });
       reply.setCookie(PARTICIPANT_COOKIE, result.token, {
         path: '/',
@@ -184,12 +195,15 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     },
   );
 
-  app.get<{ Params: { id: string } }>('/api/audio/:id', async (req, reply) => {
-    const id = req.params.id;
-    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) {
-      return reply.code(404).send({ error: 'NOT_FOUND', message: 'Audio no encontrado.' });
-    }
-    const info = engine.getAudioInfo(id);
+  app.get<{ Params: { id: string }; Querystring: { kind?: string } }>(
+    '/api/audio/:id',
+    async (req, reply) => {
+      const id = req.params.id;
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) {
+        return reply.code(404).send({ error: 'NOT_FOUND', message: 'Audio no encontrado.' });
+      }
+      const kind = req.query.kind === 'intro' ? 'intro' : 'chant';
+      const info = engine.getAudioInfo(id, kind);
     if (!info) {
       return reply.code(404).send({ error: 'NOT_FOUND', message: 'Audio no encontrado.' });
     }

@@ -32,7 +32,8 @@ import {
 import { PhotoCropper } from './PhotoCropper';
 
 type FlowMode = 'welcome' | 'register' | 'recover' | 'pending';
-type RegisterStep = 'name' | 'age' | 'photo' | 'chant';
+type RegisterStep = 'name' | 'age' | 'photo' | 'intro' | 'chant';
+type AudioSlot = 'intro' | 'chant';
 
 interface SelectedAudio {
   blob: Blob;
@@ -41,9 +42,16 @@ interface SelectedAudio {
   previewUrl: string;
 }
 
+const MAX_INTRO_SECONDS = 1.5;
 const MAX_CHANT_SECONDS = 3.5;
-const MAX_CHANT_LABEL = MAX_CHANT_SECONDS.toFixed(1).replace('.', ',');
-// Los videos de la cámara pesan bastante; el servidor solo guarda 3,5 s de sonido.
+const MAX_SECONDS_BY_SLOT: Record<AudioSlot, number> = {
+  intro: MAX_INTRO_SECONDS,
+  chant: MAX_CHANT_SECONDS,
+};
+const formatSecondsLabel = (sec: number) => sec.toFixed(1).replace('.', ',');
+const MAX_INTRO_LABEL = formatSecondsLabel(MAX_INTRO_SECONDS);
+const MAX_CHANT_LABEL = formatSecondsLabel(MAX_CHANT_SECONDS);
+// Los videos de la cámara pesan bastante; el servidor solo guarda el recorte corto.
 const MAX_AUDIO_BYTES = 80 * 1024 * 1024;
 
 function canRecordInBrowser(): boolean {
@@ -117,8 +125,10 @@ export function RegistrationFlow({
   const [cropSource, setCropSource] = useState<{ blob: Blob; url: string } | null>(null);
   const [cropping, setCropping] = useState(false);
 
+  const [introAudio, setIntroAudio] = useState<SelectedAudio | null>(null);
   const [audio, setAudio] = useState<SelectedAudio | null>(null);
-  const [recording, setRecording] = useState(false);
+  const [recordingSlot, setRecordingSlot] = useState<AudioSlot | null>(null);
+  const recording = recordingSlot !== null;
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [supportsMic] = useState<boolean>(() => canRecordInBrowser());
 
@@ -133,6 +143,7 @@ export function RegistrationFlow({
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const cropUrlRef = useRef<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const introPreviewUrlRef = useRef<string | null>(null);
   const audioPreviewUrlRef = useRef<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -163,7 +174,7 @@ export function RegistrationFlow({
       }
       streamRef.current = null;
     }
-    setRecording(false);
+    setRecordingSlot(null);
   };
 
   useEffect(() => {
@@ -174,6 +185,9 @@ export function RegistrationFlow({
       }
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
+      }
+      if (introPreviewUrlRef.current) {
+        URL.revokeObjectURL(introPreviewUrlRef.current);
       }
       if (audioPreviewUrlRef.current) {
         URL.revokeObjectURL(audioPreviewUrlRef.current);
@@ -200,12 +214,14 @@ export function RegistrationFlow({
     setPhoto(next);
   };
 
-  const replaceAudio = (next: SelectedAudio | null) => {
-    if (audioPreviewUrlRef.current) {
-      URL.revokeObjectURL(audioPreviewUrlRef.current);
+  const replaceAudio = (slot: AudioSlot, next: SelectedAudio | null) => {
+    const ref = slot === 'intro' ? introPreviewUrlRef : audioPreviewUrlRef;
+    if (ref.current) {
+      URL.revokeObjectURL(ref.current);
     }
-    audioPreviewUrlRef.current = next ? next.previewUrl : null;
-    setAudio(next);
+    ref.current = next ? next.previewUrl : null;
+    if (slot === 'intro') setIntroAudio(next);
+    else setAudio(next);
   };
 
   const handleStartRegister = () => {
@@ -290,11 +306,12 @@ export function RegistrationFlow({
       return;
     }
     setError(null);
-    setStep('chant');
+    setStep('intro');
   };
 
-  const handleStartMicRecord = async () => {
+  const handleStartMicRecord = async (slot: AudioSlot) => {
     if (recording) return;
+    const maxSec = MAX_SECONDS_BY_SLOT[slot];
     setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -323,15 +340,15 @@ export function RegistrationFlow({
           }
           streamRef.current = null;
         }
-        setRecording(false);
+        setRecordingSlot(null);
         const type = recorder.mimeType || mimeType || 'audio/webm';
         const blob = new Blob(recordChunksRef.current, { type });
         if (blob.size > 0 && blob.size <= MAX_AUDIO_BYTES) {
           const previewUrl = URL.createObjectURL(blob);
-          replaceAudio({
+          replaceAudio(slot, {
             blob,
             isVideo: false,
-            filename: `cantico.${extensionForMime(type)}`,
+            filename: `${slot === 'intro' ? 'presentacion' : 'cantico'}.${extensionForMime(type)}`,
             previewUrl,
           });
         } else if (blob.size > MAX_AUDIO_BYTES) {
@@ -340,16 +357,14 @@ export function RegistrationFlow({
       };
 
       setRecordSeconds(0);
-      setRecording(true);
+      setRecordingSlot(slot);
       recorder.start();
 
       const started = Date.now();
       recordTimerRef.current = window.setInterval(() => {
         const elapsedMs = Date.now() - started;
-        setRecordSeconds(
-          Math.min(MAX_CHANT_SECONDS, Math.floor(elapsedMs / 100) / 10),
-        );
-        if (elapsedMs >= MAX_CHANT_SECONDS * 1000) {
+        setRecordSeconds(Math.min(maxSec, Math.floor(elapsedMs / 100) / 10));
+        if (elapsedMs >= maxSec * 1000) {
           if (recorder.state !== 'inactive') {
             recorder.stop();
           }
@@ -369,22 +384,22 @@ export function RegistrationFlow({
     }
   };
 
-  const handleAudioFileChange = (file: File | undefined) => {
+  const handleAudioFileChange = (slot: AudioSlot, file: File | undefined) => {
     if (!file) return;
     setError(null);
     if (audioInputRef.current) audioInputRef.current.value = '';
     if (videoInputRef.current) videoInputRef.current.value = '';
     if (file.size > MAX_AUDIO_BYTES) {
-      setError('Ese archivo pesa demasiado. Graba uno de unos 3,5 segundos.');
+      setError(`Ese archivo pesa demasiado. Graba uno de unos ${formatSecondsLabel(MAX_SECONDS_BY_SLOT[slot])} segundos.`);
       return;
     }
     const ext = file.name.includes('.')
       ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()
       : extensionForMime(file.type);
-    replaceAudio({
+    replaceAudio(slot, {
       blob: file,
       isVideo: file.type.startsWith('video/'),
-      filename: `cantico.${ext || 'm4a'}`,
+      filename: `${slot === 'intro' ? 'presentacion' : 'cantico'}.${ext || 'm4a'}`,
       previewUrl: URL.createObjectURL(file),
     });
   };
@@ -424,6 +439,7 @@ export function RegistrationFlow({
         photoBlob: photo.photoBlob,
         thumbBlob: photo.thumbBlob,
         audio: skipAudio || !audio ? null : { blob: audio.blob, filename: audio.filename },
+        introAudio: introAudio ? { blob: introAudio.blob, filename: introAudio.filename } : null,
       });
       setParticipantToken(res.token);
       const ack = await onSendHello();
@@ -437,8 +453,11 @@ export function RegistrationFlow({
         setStep('name');
         setError(err.message);
       } else if (err instanceof Error) {
-        // Si falló el cántico, se quita para poder entrar sin él.
-        if (err instanceof ApiError && err.code === 'INVALID_AUDIO') replaceAudio(null);
+        // Si falló un audio, se quitan para poder entrar sin él.
+        if (err instanceof ApiError && err.code === 'INVALID_AUDIO') {
+          replaceAudio('intro', null);
+          replaceAudio('chant', null);
+        }
         setError(err.message);
       } else {
         setError('No se pudo completar el registro. Inténtalo de nuevo.');
@@ -469,7 +488,8 @@ export function RegistrationFlow({
     setMode('welcome');
   };
 
-  const stepIndex = step === 'name' ? 1 : step === 'age' ? 2 : step === 'photo' ? 3 : 4;
+  const stepIndex =
+    step === 'name' ? 1 : step === 'age' ? 2 : step === 'photo' ? 3 : step === 'intro' ? 4 : 5;
 
   return (
     <div className="mx-auto w-full max-w-md space-y-5">
@@ -554,7 +574,8 @@ export function RegistrationFlow({
                   if (step === 'name') setMode('welcome');
                   else if (step === 'age') setStep('name');
                   else if (step === 'photo') setStep('age');
-                  else setStep('photo');
+                  else if (step === 'intro') setStep('photo');
+                  else setStep('intro');
                 }}
                 className="inline-flex min-h-[48px] items-center gap-1 -ml-2 px-2 text-sm font-semibold text-sand hover:text-ivory"
               >
@@ -562,12 +583,12 @@ export function RegistrationFlow({
                 Atrás
               </button>
               <span className="text-xs font-bold uppercase tracking-[0.12em] text-gold-bright tabular-nums">
-                Paso {stepIndex} de 4
+                Paso {stepIndex} de 5
               </span>
             </div>
 
             <div className="flex gap-2" aria-hidden="true">
-              {[1, 2, 3, 4].map((idx) => (
+              {[1, 2, 3, 4, 5].map((idx) => (
                 <div
                   key={idx}
                   className={`h-1.5 flex-1 rounded-full transition-colors ${
@@ -740,6 +761,139 @@ export function RegistrationFlow({
               </div>
             )}
 
+            {step === 'intro' && (
+              <div className="space-y-5">
+                <div className="space-y-1.5 text-center">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-gold-bright">
+                    Opcional
+                  </p>
+                  <h2 className="font-display text-2xl font-bold text-gold-bright">
+                    Tu frase que te identifica
+                  </h2>
+                  <p className="text-sm leading-relaxed text-sand">
+                    Di tu nombre o una frase cortita, máximo {MAX_INTRO_LABEL} segundos.
+                  </p>
+                </div>
+
+                <input
+                  ref={videoInputRef}
+                  id="reg-intro-video"
+                  type="file"
+                  accept="video/*"
+                  capture="user"
+                  className="sr-only"
+                  onChange={(e) => handleAudioFileChange('intro', e.target.files?.[0])}
+                />
+                <input
+                  ref={audioInputRef}
+                  id="reg-intro-audio"
+                  type="file"
+                  accept="audio/*,video/*"
+                  className="sr-only"
+                  onChange={(e) => handleAudioFileChange('intro', e.target.files?.[0])}
+                />
+
+                <div className="flex flex-col items-center gap-3">
+                  {recordingSlot === 'intro' && (
+                    <p className="font-display text-2xl text-ivory tabular-nums">
+                      Grabando… {recordSeconds.toFixed(1).replace('.', ',')} s / {MAX_INTRO_LABEL} s
+                    </p>
+                  )}
+
+                  {introAudio && recordingSlot !== 'intro' && (
+                    <div className="w-full space-y-2.5">
+                      {introAudio.isVideo ? (
+                        <video
+                          controls
+                          playsInline
+                          src={introAudio.previewUrl}
+                          aria-label="Tu frase grabada"
+                          className="max-h-56 w-full bg-velvet"
+                        />
+                      ) : (
+                        <audio controls src={introAudio.previewUrl} className="w-full" />
+                      )}
+                      <div className="flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => replaceAudio('intro', null)}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-ruby-soft underline"
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                          Quitar frase
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="w-full space-y-2">
+                    {recordingSlot === 'intro' ? (
+                      <SecondaryButton fullWidth onClick={handleStopMicRecord}>
+                        <StopIcon className="h-4 w-4 text-ruby-soft" />
+                        Detener grabación
+                      </SecondaryButton>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() =>
+                            supportsMic
+                              ? void handleStartMicRecord('intro')
+                              : videoInputRef.current?.click()
+                          }
+                          className="btn-pink flex min-h-[56px] w-full items-center justify-center gap-2 px-3"
+                        >
+                          <MicIcon className="h-6 w-6" />
+                          {introAudio ? 'Volver a grabar' : 'Grabar mi frase'}
+                        </button>
+                        {!supportsMic && !introAudio && (
+                          <p className="text-center text-xs font-bold text-sand">
+                            Se abre la cámara para grabar. Solo usamos el sonido.
+                          </p>
+                        )}
+                        <SecondaryButton
+                          fullWidth
+                          disabled={submitting}
+                          onClick={() => audioInputRef.current?.click()}
+                        >
+                          Elegir un audio o video guardado
+                        </SecondaryButton>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <GoldButton
+                    size="lg"
+                    fullWidth
+                    disabled={submitting || recording}
+                    onClick={() => {
+                      setError(null);
+                      setStep('chant');
+                    }}
+                  >
+                    Siguiente
+                  </GoldButton>
+
+                  {!introAudio && !recording && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => {
+                        setError(null);
+                        setStep('chant');
+                      }}
+                      className="w-full min-h-[44px] text-sm font-semibold text-sand hover:text-gold-bright underline underline-offset-4 disabled:opacity-50"
+                    >
+                      Omitir este paso
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {step === 'chant' && (
               <div className="space-y-5">
                 <div className="space-y-1.5 text-center">
@@ -763,7 +917,7 @@ export function RegistrationFlow({
                   accept="video/*"
                   capture="user"
                   className="sr-only"
-                  onChange={(e) => handleAudioFileChange(e.target.files?.[0])}
+                  onChange={(e) => handleAudioFileChange('chant', e.target.files?.[0])}
                 />
                 <input
                   ref={audioInputRef}
@@ -771,17 +925,17 @@ export function RegistrationFlow({
                   type="file"
                   accept="audio/*,video/*"
                   className="sr-only"
-                  onChange={(e) => handleAudioFileChange(e.target.files?.[0])}
+                  onChange={(e) => handleAudioFileChange('chant', e.target.files?.[0])}
                 />
 
                 <div className="flex flex-col items-center gap-3">
-                  {recording && (
+                  {recordingSlot === 'chant' && (
                     <p className="font-display text-2xl text-ivory tabular-nums">
                       Grabando… {recordSeconds.toFixed(1).replace('.', ',')} s / {MAX_CHANT_LABEL} s
                     </p>
                   )}
 
-                  {audio && !recording && (
+                  {audio && recordingSlot !== 'chant' && (
                     <div className="w-full space-y-2.5">
                       {audio.isVideo ? (
                         <video
@@ -797,7 +951,7 @@ export function RegistrationFlow({
                       <div className="flex justify-center">
                         <button
                           type="button"
-                          onClick={() => replaceAudio(null)}
+                          onClick={() => replaceAudio('chant', null)}
                           className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-ruby-soft underline"
                         >
                           <TrashIcon className="h-4 w-4" />
@@ -808,7 +962,7 @@ export function RegistrationFlow({
                   )}
 
                   <div className="w-full space-y-2">
-                    {recording ? (
+                    {recordingSlot === 'chant' ? (
                       <SecondaryButton fullWidth onClick={handleStopMicRecord}>
                         <StopIcon className="h-4 w-4 text-ruby-soft" />
                         Detener grabación
@@ -820,7 +974,7 @@ export function RegistrationFlow({
                           disabled={submitting}
                           onClick={() =>
                             supportsMic
-                              ? void handleStartMicRecord()
+                              ? void handleStartMicRecord('chant')
                               : videoInputRef.current?.click()
                           }
                           className="btn-pink flex min-h-[56px] w-full items-center justify-center gap-2 px-3"

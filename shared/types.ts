@@ -18,6 +18,8 @@ export interface PublicParticipant {
   isNew?: boolean;
   /** URL del cántico de victoria si el participante grabó o subió una nota de voz. */
   victoryAudio?: string;
+  /** URL de la frase corta (~1,5 s) que suena al revelar al finalista. */
+  introAudio?: string;
 }
 
 export type SurveyPicks = [string, string, string];

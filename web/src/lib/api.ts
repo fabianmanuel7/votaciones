@@ -37,6 +37,7 @@ export async function registerParticipant(params: {
   photoBlob: Blob;
   thumbBlob: Blob;
   audio?: { blob: Blob; filename: string } | null;
+  introAudio?: { blob: Blob; filename: string } | null;
 }): Promise<RegisterResponse> {
   const form = new FormData();
   form.append('name', params.name.trim());
@@ -45,6 +46,9 @@ export async function registerParticipant(params: {
   form.append('thumb', params.thumbBlob, 'thumb.jpg');
   if (params.audio) {
     form.append('audio', params.audio.blob, params.audio.filename);
+  }
+  if (params.introAudio) {
+    form.append('introAudio', params.introAudio.blob, params.introAudio.filename);
   }
 
   let res: Response;

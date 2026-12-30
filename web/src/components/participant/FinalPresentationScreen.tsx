@@ -1,7 +1,9 @@
 import { motion } from 'motion/react';
+import type { ReactionEmoji } from '../../../../shared/constants';
 import type { PublicCurrent } from '../../../../shared/types';
 import { CategoryName } from '../ui/CategoryName';
 import { CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
+import { useReactionPanel } from '../ui/Reactions';
 
 function PendingFinalistRow({ index, total }: { index: number; total: number }) {
   const solo = total === 1;
@@ -43,7 +45,17 @@ function PendingFinalistRow({ index, total }: { index: number; total: number }) 
   );
 }
 
-export function FinalPresentationScreen({ current }: { current?: PublicCurrent }) {
+export function FinalPresentationScreen({
+  current,
+  meId,
+  onReact,
+}: {
+  current?: PublicCurrent;
+  meId?: string;
+  onReact: (emoji: ReactionEmoji) => void;
+}) {
+  const { openPanel, panel } = useReactionPanel(onReact);
+
   if (!current) {
     return (
       <div className="mx-auto w-full max-w-md p-3.5 safe-top">
@@ -84,6 +96,38 @@ export function FinalPresentationScreen({ current }: { current?: PublicCurrent }
         {Array.from({ length: total }, (_, index) => {
           const finalist = revealed[index];
           if (!finalist) return <PendingFinalistRow key={`pending-${index}`} index={index} total={total} />;
+          const isMe = Boolean(meId && finalist.id === meId);
+          const cardClass = `flex bg-white text-black ${
+            isMe ? 'ring-4 ring-gold ring-inset text-left cursor-pointer active:scale-[0.99]' : ''
+          } ${solo ? 'flex-col' : big ? 'min-h-[220px] flex-1 flex-col' : 'min-h-[92px] flex-1'}`;
+          const inner = (
+            <>
+              <span
+                data-participant-avatar={finalist.id}
+                className={`relative ${solo ? 'aspect-square w-full' : big ? 'min-h-0 w-full flex-1' : 'w-[32%] max-w-[128px] shrink-0'}`}
+              >
+                <PhotoFill src={finalist.photo || finalist.thumb} name={finalist.name} />
+                {isMe && (
+                  <>
+                    <span className="font-display absolute left-0 top-0 bg-gold px-2 text-base leading-6 text-black">
+                      Tú
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 top-0 flex h-7 w-7 items-center justify-center bg-black text-base leading-none"
+                    >
+                      😄
+                    </span>
+                  </>
+                )}
+              </span>
+              <span
+                className={`font-display min-w-0 text-[clamp(24px,8.5vw,34px)] leading-[1.05] break-words ${big ? 'px-4 py-2 text-center' : 'flex-1 self-center py-2 pl-4'}`}
+              >
+                {finalist.name}
+              </span>
+            </>
+          );
           return (
             <motion.div
               key={finalist.id}
@@ -93,18 +137,21 @@ export function FinalPresentationScreen({ current }: { current?: PublicCurrent }
                 duration: 0.4,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className={`flex bg-white text-black ${solo ? 'flex-col' : big ? 'min-h-[220px] flex-1 flex-col' : 'min-h-[92px] flex-1'}`}
+              className="flex flex-1 flex-col"
             >
-              <span
-                className={`relative ${solo ? 'aspect-square w-full' : big ? 'min-h-0 w-full flex-1' : 'w-[32%] max-w-[128px] shrink-0'}`}
-              >
-                <PhotoFill src={finalist.photo || finalist.thumb} name={finalist.name} />
-              </span>
-              <span
-                className={`font-display min-w-0 text-[clamp(24px,8.5vw,34px)] leading-[1.05] break-words ${big ? 'px-4 py-2 text-center' : 'flex-1 self-center py-2 pl-4'}`}
-              >
-                {finalist.name}
-              </span>
+              {isMe ? (
+                <button
+                  type="button"
+                  onClick={openPanel}
+                  aria-label="Mandar una reacción con tu foto"
+                  aria-haspopup="dialog"
+                  className={cardClass}
+                >
+                  {inner}
+                </button>
+              ) : (
+                <div className={cardClass}>{inner}</div>
+              )}
             </motion.div>
           );
         })}
@@ -113,6 +160,7 @@ export function FinalPresentationScreen({ current }: { current?: PublicCurrent }
       <p className="px-3 pt-1 text-center text-sm font-bold text-sand safe-bottom">
         Atento a tu pantalla para votar
       </p>
+      {panel}
     </div>
   );
 }

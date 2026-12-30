@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
+import type { ReactionEmoji } from '../../../../shared/constants';
 import type { Ack, PublicCurrent, PublicParticipant } from '../../../../shared/types';
 import { CategoryName } from '../ui/CategoryName';
 import {
@@ -9,12 +10,15 @@ import {
   PhotoFill,
 } from '../ui/GalaUI';
 import { CheckIcon, ClockIcon } from '../ui/Icons';
+import { useReactionPanel } from '../ui/Reactions';
 
 interface FinalVotingScreenProps {
   current?: PublicCurrent;
   /** Juego para quien ya votó o no vota en esta categoría. */
   waiting?: ReactNode;
   round: number;
+  meId?: string;
+  onReact: (emoji: ReactionEmoji) => void;
   onCastVote: (
     categoryId: string,
     round: number,
@@ -22,7 +26,15 @@ interface FinalVotingScreenProps {
   ) => Promise<Ack<{ version: number; already?: boolean }>>;
 }
 
-export function FinalVotingScreen({ current, round, onCastVote, waiting }: FinalVotingScreenProps) {
+export function FinalVotingScreen({
+  current,
+  round,
+  meId,
+  onReact,
+  onCastVote,
+  waiting,
+}: FinalVotingScreenProps) {
+  const { openPanel, panel } = useReactionPanel(onReact);
   const [selected, setSelected] = useState<PublicParticipant | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,13 +107,28 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
 
   const rows = current.finalists.map((finalist) => {
     const isMine = hasVoted ? myChoiceId === finalist.id : selected?.id === finalist.id;
+    const isSelf = Boolean(meId && finalist.id === meId);
     const content = (
       <>
         {/* Con dos finalistas las filas son altas: la foto se ensancha para no cortar la cara. */}
         <span
+          data-participant-avatar={finalist.id}
           className={`relative shrink-0 self-stretch ${current.finalists.length <= 2 ? 'w-1/2' : 'w-[32%] max-w-[128px]'}`}
         >
           <PhotoFill src={finalist.photo || finalist.thumb} name={finalist.name} />
+          {isSelf && hasVoted && (
+            <>
+              <span className="font-display absolute left-0 top-0 bg-gold px-1.5 text-sm leading-5 text-black">
+                Tú
+              </span>
+              <span
+                aria-hidden="true"
+                className="absolute right-0 top-0 flex h-7 w-7 items-center justify-center bg-black text-base leading-none"
+              >
+                😄
+              </span>
+            </>
+          )}
         </span>
         <span className="min-w-0 flex-1 self-center py-2 pl-4">
           <span className="font-display block text-[clamp(24px,8.5vw,34px)] leading-[1.05] break-words">
@@ -109,7 +136,7 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
           </span>
           {hasVoted ? (
             <span className="block text-xs font-extrabold">
-              {isMine ? 'Elegiste a esta persona' : 'Voto cerrado'}
+              {isMine ? 'Elegiste a esta persona' : isSelf ? 'Toca para reaccionar' : 'Voto cerrado'}
             </span>
           ) : (
             <span className="sr-only">Tocar para elegir</span>
@@ -126,6 +153,22 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
     const rowClass = `flex min-h-[92px] w-full flex-1 items-stretch text-left text-black ${
       isMine ? 'bg-gold' : 'bg-white'
     }`;
+
+    if (hasVoted && isSelf) {
+      return (
+        <button
+          key={finalist.id}
+          type="button"
+          onClick={openPanel}
+          aria-label="Mandar una reacción con tu foto"
+          aria-haspopup="dialog"
+          aria-current={isMine ? 'true' : undefined}
+          className={`${rowClass} ${isMine ? '' : 'opacity-90'} active:scale-[0.99]`}
+        >
+          {content}
+        </button>
+      );
+    }
 
     return hasVoted ? (
       <div
@@ -204,6 +247,7 @@ export function FinalVotingScreen({ current, round, onCastVote, waiting }: Final
           </>
         )}
       </div>
+      {panel}
     </div>
   );
 }

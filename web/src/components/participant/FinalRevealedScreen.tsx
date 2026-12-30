@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
-import { WINNER_METHOD_LABELS } from '../../../../shared/constants';
+import { WINNER_METHOD_LABELS, type ReactionEmoji } from '../../../../shared/constants';
 import type { PublicCurrent, PublicParticipant, PublicRevealed } from '../../../../shared/types';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { REVEAL_SUSPENSE_MS } from '../admin/AdminChantPlayer';
 import { CategoryName } from '../ui/CategoryName';
 import { Avatar, CartelHeader, GalaCard, PhotoFill } from '../ui/GalaUI';
+import { useReactionPanel } from '../ui/Reactions';
 import { LiveEllipsis, Twinkles } from '../ui/Vanity';
 import { CrownIcon, StopIcon, TrophyIcon, VolumeIcon } from '../ui/Icons';
 
@@ -98,12 +100,15 @@ export function FinalRevealedScreen({
   revealed,
   revealKey,
   meId,
+  onReact,
 }: {
   current?: PublicCurrent;
   revealed?: PublicRevealed;
   revealKey: string;
   meId?: string;
+  onReact: (emoji: ReactionEmoji) => void;
 }) {
+  const { openPanel, panel } = useReactionPanel(onReact);
   const reducedMotion = useReducedMotion();
   const [showWinner, setShowWinner] = useState<boolean>(reducedMotion);
   const firedForKeyRef = useRef<string>('');
@@ -116,7 +121,7 @@ export function FinalRevealedScreen({
     setShowWinner(false);
     const timer = window.setTimeout(() => {
       setShowWinner(true);
-    }, 1050);
+    }, REVEAL_SUSPENSE_MS);
     return () => window.clearTimeout(timer);
   }, [revealKey, reducedMotion]);
 
@@ -301,9 +306,25 @@ export function FinalRevealedScreen({
                 <div
                   className={`bg-white p-[9px] shadow-[12px_12px_0_#000] ${idx % 2 ? 'rotate-2' : '-rotate-2'}`}
                 >
-                  <span className="relative block aspect-square">
-                    <PhotoFill src={winner.photo || winner.thumb} name={winner.name} />
-                  </span>
+                  {meId && winner.id === meId ? (
+                    <button
+                      type="button"
+                      onClick={openPanel}
+                      aria-label="Mandar una reacción con tu foto"
+                      aria-haspopup="dialog"
+                      data-participant-avatar={winner.id}
+                      className="relative block aspect-square w-full active:scale-[0.98]"
+                    >
+                      <PhotoFill src={winner.photo || winner.thumb} name={winner.name} />
+                    </button>
+                  ) : (
+                    <span
+                      data-participant-avatar={winner.id}
+                      className="relative block aspect-square"
+                    >
+                      <PhotoFill src={winner.photo || winner.thumb} name={winner.name} />
+                    </span>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -336,10 +357,14 @@ export function FinalRevealedScreen({
           <ul className="space-y-2">
             {sortedCounts.map((item, idx) => {
               const isWinner = winnerIds.has(item.participant.id);
+              const isSelfRow = Boolean(meId && item.participant.id === meId);
               const ratio = item.votes / maxVotes;
-              return (
-                <li key={item.participant.id} className="flex h-[38px] items-center gap-2">
-                  <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-black">
+              const rowInner = (
+                <>
+                  <span
+                    data-participant-avatar={item.participant.id}
+                    className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-black"
+                  >
                     <PhotoFill
                       src={item.participant.thumb || item.participant.photo}
                       name={item.participant.name}
@@ -359,12 +384,30 @@ export function FinalRevealedScreen({
                     />
                     <span className="relative block truncate px-2.5 text-[13px] font-extrabold leading-[30px]">
                       {item.participant.name}
+                      {isSelfRow ? ' (Tú)' : ''}
                     </span>
                   </span>
                   <span className="font-display w-8 shrink-0 text-right text-2xl tabular-nums">
                     {item.votes}
                     <span className="sr-only"> {item.votes === 1 ? 'voto' : 'votos'}</span>
                   </span>
+                </>
+              );
+              return (
+                <li key={item.participant.id}>
+                  {isSelfRow ? (
+                    <button
+                      type="button"
+                      onClick={openPanel}
+                      aria-label="Mandar una reacción con tu foto"
+                      aria-haspopup="dialog"
+                      className="flex h-[38px] w-full items-center gap-2 text-left active:scale-[0.99]"
+                    >
+                      {rowInner}
+                    </button>
+                  ) : (
+                    <div className="flex h-[38px] items-center gap-2">{rowInner}</div>
+                  )}
                 </li>
               );
             })}
@@ -435,6 +478,7 @@ export function FinalRevealedScreen({
                     name={contender.name}
                     size="lg"
                     ring={isWinningTeam}
+                    participantId={contender.id}
                   />
 
                   <p className="font-display text-base font-bold text-ivory leading-snug">
@@ -505,6 +549,7 @@ export function FinalRevealedScreen({
                                 src={entry.participant.thumb || entry.participant.photo}
                                 name={entry.participant.name}
                                 size="xs"
+                                participantId={entry.participant.id}
                               />
                               <span
                                 className={`truncate font-semibold ${
@@ -529,6 +574,7 @@ export function FinalRevealedScreen({
           })}
         </div>
       )}
+      {panel}
     </div>
   );
 }

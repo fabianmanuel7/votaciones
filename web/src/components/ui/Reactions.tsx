@@ -6,7 +6,6 @@ import {
   REACTION_LABELS,
   type ReactionEmoji,
 } from '../../../../shared/constants';
-import { PhotoFill } from './GalaUI';
 import { CloseIcon } from './Icons';
 
 interface ReactionPanelProps {
@@ -60,9 +59,6 @@ function ReactionPanel({ onPick, onClose }: ReactionPanelProps) {
             </button>
           ))}
         </div>
-        <p className="pt-2 text-center text-[11px] leading-snug text-sand">
-          Se verá un segundo en todas las pantallas y sonará.
-        </p>
       </motion.div>
     </div>,
     document.body,
@@ -86,47 +82,4 @@ export function useReactionPanel(onReact: (emoji: ReactionEmoji) => void) {
       />
     ) : null,
   };
-}
-
-/** Botón con la propia foto para lanzar una reacción desde pantallas de espera. */
-export function ReactionSelfButton({
-  me,
-  onReact,
-  className = '',
-}: {
-  me: { id: string; name: string; photo: string; thumb: string };
-  onReact: (emoji: ReactionEmoji) => void;
-  className?: string;
-}) {
-  const { openPanel, panel } = useReactionPanel(onReact);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={openPanel}
-        aria-label="Mandar una reacción con tu foto"
-        aria-haspopup="dialog"
-        className={`flex min-h-[56px] w-full items-center gap-3 border-2 border-gold/40 bg-obsidian/70 px-2.5 py-2 text-left hover:border-gold active:scale-[0.99] ${className}`}
-      >
-        <span className="relative block h-12 w-12 shrink-0 border-2 border-gold bg-gold p-[2px]">
-          <PhotoFill src={me.thumb || me.photo} name={me.name} />
-          <span className="font-display absolute left-0 top-0 bg-gold px-1 text-[10px] leading-4 text-black">
-            Tú
-          </span>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="font-display block text-base leading-tight text-ivory">
-            Mandar una reacción
-          </span>
-          <span className="block text-xs leading-tight text-sand">
-            Toca tu foto y elige un emoji
-          </span>
-        </span>
-        <span className="text-2xl" aria-hidden="true">
-          😄
-        </span>
-      </button>
-      {panel}
-    </>
-  );
 }

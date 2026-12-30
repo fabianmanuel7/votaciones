@@ -54,7 +54,10 @@ export function LobbyScreen({
             } as CSSProperties;
             const cardContent = (
               <>
-                <span className="relative block aspect-[3/4]">
+                <span
+                  data-participant-avatar={person.id}
+                  className="relative block aspect-[3/4]"
+                >
                   <PhotoFill src={person.thumb || person.photo} name={person.name} />
                   {isMe && (
                     <>

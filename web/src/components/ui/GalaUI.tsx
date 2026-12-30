@@ -128,6 +128,7 @@ export function Avatar({
   shape = 'circle',
   ring = false,
   className = '',
+  participantId,
 }: {
   src?: string | null;
   name: string;
@@ -135,6 +136,7 @@ export function Avatar({
   shape?: 'circle' | 'rounded';
   ring?: boolean;
   className?: string;
+  participantId?: string;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -162,6 +164,7 @@ export function Avatar({
         alt={name}
         loading="lazy"
         decoding="async"
+        data-participant-avatar={participantId}
         onError={() => setFailed(true)}
         className={`shrink-0 object-cover bg-velvet ${sizeClass[size]} ${radiusClass} ${ringClass} ${className}`}
       />
@@ -171,6 +174,7 @@ export function Avatar({
   return (
     <div
       aria-label={name}
+      data-participant-avatar={participantId}
       className={`flex shrink-0 items-center justify-center bg-wine/80 font-display font-bold text-gold-bright ${sizeClass[size]} ${radiusClass} ${ringClass} ${className}`}
     >
       {getInitials(name)}

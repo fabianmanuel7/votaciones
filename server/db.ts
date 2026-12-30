@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS participant (
   photo TEXT NOT NULL,
   thumb TEXT NOT NULL,
   victory_audio TEXT,
+  intro_audio TEXT,
   joined_at INTEGER NOT NULL,
   active INTEGER NOT NULL DEFAULT 1,
   is_bot INTEGER NOT NULL DEFAULT 0
@@ -184,6 +185,9 @@ export function openDatabase(config: AppConfig, options: { fileMustExist?: boole
   }>;
   if (!participantCols.some((col) => col.name === 'victory_audio')) {
     db.exec('ALTER TABLE participant ADD COLUMN victory_audio TEXT');
+  }
+  if (!participantCols.some((col) => col.name === 'intro_audio')) {
+    db.exec('ALTER TABLE participant ADD COLUMN intro_audio TEXT');
   }
 
   // Migración segura para bases creadas antes de añadir la descripción de categoría.

@@ -7,6 +7,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import { EngineError } from './engine';
 
 export const MAX_CHANT_SECONDS = 3.5;
+export const MAX_INTRO_SECONDS = 1.5;
 
 const ffmpegPath = process.env.FFMPEG_PATH || (ffmpegStatic as unknown as string | null) || 'ffmpeg';
 
@@ -24,12 +25,12 @@ function run(args: string[]): Promise<void> {
 
 /**
  * Convierte lo que mande el celular (audio o video) en un MP3 corto que
- * suena en cualquier equipo: máximo 3,5 s, mono y con el volumen nivelado.
+ * suena en cualquier equipo: mono y con el volumen nivelado.
  */
-export async function toChantMp3(input: Buffer): Promise<Buffer> {
+async function convertToMp3(input: Buffer, maxSeconds: number, label: string): Promise<Buffer> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'cantico-'));
   const inPath = path.join(dir, 'entrada');
-  const outPath = path.join(dir, 'cantico.mp3');
+  const outPath = path.join(dir, 'audio.mp3');
   try {
     await writeFile(inPath, input);
     await run([
@@ -39,7 +40,7 @@ export async function toChantMp3(input: Buffer): Promise<Buffer> {
       '-format_whitelist', 'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,mp3,wav,aac,amr,caf,flac',
       '-i', inPath,
       '-map', '0:a:0',
-      '-t', String(MAX_CHANT_SECONDS),
+      '-t', String(maxSeconds),
       '-ac', '1',
       '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11',
       '-ar', '44100',
@@ -49,12 +50,22 @@ export async function toChantMp3(input: Buffer): Promise<Buffer> {
     ]);
     return await readFile(outPath);
   } catch (err) {
-    console.error('[audio] No se pudo convertir el cántico:', (err as Error).message);
+    console.error(`[audio] No se pudo convertir ${label}:`, (err as Error).message);
     throw new EngineError(
       'INVALID_AUDIO',
-      'No pudimos sacar el sonido de ese archivo. Graba de nuevo o entra sin cántico.',
+      'No pudimos sacar el sonido de ese archivo. Graba de nuevo o continúa sin audio.',
     );
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+/** Cántico de victoria (máximo 3,5 s). */
+export function toChantMp3(input: Buffer): Promise<Buffer> {
+  return convertToMp3(input, MAX_CHANT_SECONDS, 'el cántico');
+}
+
+/** Frase corta de presentación al revelar finalistas (máximo 1,5 s). */
+export function toIntroMp3(input: Buffer): Promise<Buffer> {
+  return convertToMp3(input, MAX_INTRO_SECONDS, 'la presentación');
 }

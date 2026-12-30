@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { SURVEY_POINTS, type ReactionEmoji } from '../../../../shared/constants';
+import { SURVEY_POINTS } from '../../../../shared/constants';
 import type {
   Ack,
   Me,
@@ -16,7 +16,6 @@ import {
   type PartialSurveyDraft,
 } from '../../lib/storage';
 import { CategoryName } from '../ui/CategoryName';
-import { ReactionSelfButton } from '../ui/Reactions';
 import {
   CartelHeader,
   CategoryDescriptionButton,
@@ -43,7 +42,6 @@ interface SurveyScreenProps {
   participants: PublicParticipant[];
   survey?: PublicSurvey;
   onSubmitSurvey: (categoryId: string, picks: SurveyPicks) => Promise<Ack<{ version: number }>>;
-  onReact: (emoji: ReactionEmoji) => void;
 }
 
 function resolveInitialCategoryId(
@@ -70,7 +68,6 @@ export function SurveyScreen({
   participants,
   survey,
   onSubmitSurvey,
-  onReact,
 }: SurveyScreenProps) {
   const submittedIds = survey?.submittedCategoryIds ?? me.surveySubmittedCategoryIds ?? [];
   const submittedSet = useMemo(() => new Set(submittedIds), [submittedIds]);
@@ -329,8 +326,6 @@ export function SurveyScreen({
             </p>
           </div>
 
-          <ReactionSelfButton me={me} onReact={onReact} />
-
           <WaitingGame participants={participants} meId={me.id} />
 
           <SecondaryButton
@@ -502,7 +497,10 @@ export function SurveyScreen({
                   onClick={() => handleToggleCandidate(person.id)}
                   className={`relative flex min-w-0 flex-col active:scale-[0.96] ${tone}`}
                 >
-                  <span className={`relative block min-h-0 flex-1 ${isPicked ? 'm-[5px] mb-0' : ''}`}>
+                  <span
+                    data-participant-avatar={person.id}
+                    className={`relative block min-h-0 flex-1 ${isPicked ? 'm-[5px] mb-0' : ''}`}
+                  >
                     <PhotoFill src={person.thumb || person.photo} name={person.name} />
                   </span>
                   <span className="font-display block h-6 w-full truncate px-1 text-center text-sm leading-6">

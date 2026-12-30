@@ -6,6 +6,7 @@ import {
   ROULETTE_MS,
   TAP_BATCH_MS,
   TAP_WINDOW_MS,
+  type ReactionEmoji,
 } from '../../../../shared/constants';
 import type {
   Ack,
@@ -18,6 +19,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useServerClock } from '../../hooks/useServerClock';
 import { CategoryName } from '../ui/CategoryName';
 import { Avatar, GalaCard, GoldButton, InlineAlert } from '../ui/GalaUI';
+import { useReactionPanel } from '../ui/Reactions';
 import { BoltIcon, SparklesIcon, UsersIcon } from '../ui/Icons';
 import { SuspenseScreen } from './SuspenseScreen';
 
@@ -30,6 +32,7 @@ interface TiebreakScreenProps {
   clockOffsetMs: number;
   connected: boolean;
   meId?: string;
+  onReact: (emoji: ReactionEmoji) => void;
   onSendTaps: (payload: {
     categoryId: string;
     round: number;
@@ -85,9 +88,11 @@ export function TiebreakScreen({
   clockOffsetMs,
   connected,
   meId,
+  onReact,
   onSendTaps,
   onJoinTeam,
 }: TiebreakScreenProps) {
+  const { openPanel, panel } = useReactionPanel(onReact);
   const reducedMotion = useReducedMotion();
   const [localTaps, setLocalTaps] = useState(0);
   const [acceptedTaps, setAcceptedTaps] = useState(0);
@@ -400,6 +405,7 @@ export function TiebreakScreen({
                 name={contender.name}
                 size="lg"
                 ring={isMyTeam || isRouletteHighlighted}
+                participantId={contender.id}
               />
 
               <p className="w-full break-words font-display text-sm sm:text-base font-bold leading-snug text-ivory">
@@ -463,20 +469,14 @@ export function TiebreakScreen({
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {roster.map((member) => {
                     const isMe = Boolean(meId && member.id === meId);
-                    return (
-                      <li
-                        key={member.id}
-                        className={`flex items-center gap-2 rounded-xl px-2 py-1.5 min-w-0 ${
-                          isMe
-                            ? 'border border-gold/40 bg-gold/14'
-                            : 'bg-white/[0.03]'
-                        }`}
-                      >
+                    const memberInner = (
+                      <>
                         <Avatar
                           src={member.thumb || member.photo}
                           name={member.name}
                           size="xs"
                           ring={isMe}
+                          participantId={member.id}
                         />
                         <span
                           className={`truncate text-xs font-semibold ${
@@ -486,6 +486,25 @@ export function TiebreakScreen({
                           {member.name}
                           {isMe ? ' (Tú)' : ''}
                         </span>
+                      </>
+                    );
+                    return (
+                      <li key={member.id} className="min-w-0">
+                        {isMe ? (
+                          <button
+                            type="button"
+                            onClick={openPanel}
+                            aria-label="Mandar una reacción con tu foto"
+                            aria-haspopup="dialog"
+                            className="flex w-full items-center gap-2 rounded-xl border border-gold/40 bg-gold/14 px-2 py-1.5 text-left min-w-0 active:scale-[0.98]"
+                          >
+                            {memberInner}
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-2 rounded-xl bg-white/[0.03] px-2 py-1.5 min-w-0">
+                            {memberInner}
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -718,6 +737,7 @@ export function TiebreakScreen({
           )}
         </GalaCard>
       )}
+      {panel}
     </div>
   );
 }

@@ -96,6 +96,7 @@ interface ParticipantRow {
   photo: string;
   thumb: string;
   victory_audio: string | null;
+  intro_audio: string | null;
   joined_at: number;
   active: number;
   is_bot: number;
@@ -307,10 +308,12 @@ export class GameEngine extends EventEmitter {
 
   getAudioInfo(
     participantId: string,
+    kind: 'chant' | 'intro' = 'chant',
   ): { absolutePath: string; contentType: string } | null {
     const row = this.getParticipant(participantId);
-    if (!row || !row.victory_audio) return null;
-    const filename = path.basename(row.victory_audio);
+    const file = kind === 'intro' ? row?.intro_audio : row?.victory_audio;
+    if (!row || !file) return null;
+    const filename = path.basename(file);
     const absolutePath = path.join(this.config.photosDir, filename);
     if (!existsSync(absolutePath)) return null;
     const ext = path.extname(filename).toLowerCase();
@@ -352,7 +355,7 @@ export class GameEngine extends EventEmitter {
   private getParticipant(id: string): ParticipantRow | undefined {
     return this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
          FROM participant WHERE id = ?`,
       )
       .get(id) as ParticipantRow | undefined;
@@ -366,7 +369,7 @@ export class GameEngine extends EventEmitter {
   private getActiveParticipants(): ParticipantRow[] {
     return this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
          FROM participant WHERE active = 1 ORDER BY joined_at ASC, id ASC`,
       )
       .all() as ParticipantRow[];
@@ -397,7 +400,7 @@ export class GameEngine extends EventEmitter {
   private getActiveFinalists(categoryId: string): ParticipantRow[] {
     return this.db
       .prepare(
-        `SELECT p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.joined_at, p.active, p.is_bot
+        `SELECT p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.intro_audio, p.joined_at, p.active, p.is_bot
          FROM finalist f
          JOIN participant p ON p.id = f.participant_id AND p.active = 1
          WHERE f.category_id = ?
@@ -415,7 +418,7 @@ export class GameEngine extends EventEmitter {
     const rows = this.db
       .prepare(
         `SELECT w.id AS winner_id, w.round AS winner_round, w.method AS winner_method,
-                p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.joined_at, p.active, p.is_bot
+                p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.intro_audio, p.joined_at, p.active, p.is_bot
          FROM winner w
          JOIN participant p ON p.id = w.participant_id AND p.active = 1
          WHERE w.category_id = ? AND w.archived = 0
@@ -436,6 +439,7 @@ export class GameEngine extends EventEmitter {
         photo: row.photo,
         thumb: row.thumb,
         victory_audio: row.victory_audio,
+        intro_audio: row.intro_audio,
         joined_at: row.joined_at,
         active: row.active,
         is_bot: row.is_bot,
@@ -744,6 +748,10 @@ export class GameEngine extends EventEmitter {
     return `/api/audio/${encodeURIComponent(participantId)}`;
   }
 
+  private introAudioUrl(participantId: string): string {
+    return `/api/audio/${encodeURIComponent(participantId)}?kind=intro`;
+  }
+
   private publicParticipant(row: ParticipantRow, isNew = false): PublicParticipant {
     return {
       id: row.id,
@@ -753,6 +761,7 @@ export class GameEngine extends EventEmitter {
       joinedAt: row.joined_at,
       ...(isNew ? { isNew: true } : {}),
       ...(row.victory_audio ? { victoryAudio: this.audioUrl(row.id) } : {}),
+      ...(row.intro_audio ? { introAudio: this.introAudioUrl(row.id) } : {}),
     };
   }
 
@@ -1033,6 +1042,7 @@ export class GameEngine extends EventEmitter {
     photo: Buffer;
     thumb: Buffer;
     audio?: { buffer: Buffer; mimeType?: string; filename?: string } | null;
+    introAudio?: { buffer: Buffer; mimeType?: string; filename?: string } | null;
   }): RegisterResponse {
     if (!input.photo || input.photo.length < 3 || !input.thumb || input.thumb.length < 3) {
       throw new EngineError('PHOTO_REQUIRED', 'La foto es obligatoria.');
@@ -1045,25 +1055,30 @@ export class GameEngine extends EventEmitter {
       throw new EngineError('INVALID_PHOTO', 'La foto debe ser una imagen JPEG válida.');
     }
 
-    let audioExt: string | null = null;
-    const audioBuf = input.audio?.buffer;
-    if (audioBuf && audioBuf.length > 0) {
-      if (audioBuf.length > 4 * 1024 * 1024) {
+    const resolveAudioExt = (
+      item: { buffer: Buffer; mimeType?: string; filename?: string } | null | undefined,
+    ): string | null => {
+      const buf = item?.buffer;
+      if (!buf || buf.length === 0) return null;
+      if (buf.length > 4 * 1024 * 1024) {
         throw new EngineError('AUDIO_TOO_LARGE', 'La nota de voz es demasiado grande (máximo 4 MB).');
       }
-      const mime = (input.audio?.mimeType ?? '').toLowerCase();
-      const origExt = path.extname(input.audio?.filename ?? '').toLowerCase();
-      if (mime.includes('webm') || origExt === '.webm') audioExt = '.webm';
-      else if (mime.includes('ogg') || origExt === '.ogg' || origExt === '.opus') audioExt = '.ogg';
-      else if (mime.includes('m4a') || origExt === '.m4a') audioExt = '.m4a';
-      else if (mime.includes('mp4') || origExt === '.mp4') audioExt = '.mp4';
-      else if (mime.includes('mpeg') || mime.includes('mp3') || origExt === '.mp3') audioExt = '.mp3';
-      else if (mime.includes('wav') || origExt === '.wav') audioExt = '.wav';
-      else if (mime.includes('aac') || origExt === '.aac') audioExt = '.aac';
-      else {
-        throw new EngineError('INVALID_AUDIO', 'Formato de audio no compatible. Usa MP3, M4A, WAV, OGG o WebM.');
-      }
-    }
+      const mime = (item?.mimeType ?? '').toLowerCase();
+      const origExt = path.extname(item?.filename ?? '').toLowerCase();
+      if (mime.includes('webm') || origExt === '.webm') return '.webm';
+      if (mime.includes('ogg') || origExt === '.ogg' || origExt === '.opus') return '.ogg';
+      if (mime.includes('m4a') || origExt === '.m4a') return '.m4a';
+      if (mime.includes('mp4') || origExt === '.mp4') return '.mp4';
+      if (mime.includes('mpeg') || mime.includes('mp3') || origExt === '.mp3') return '.mp3';
+      if (mime.includes('wav') || origExt === '.wav') return '.wav';
+      if (mime.includes('aac') || origExt === '.aac') return '.aac';
+      throw new EngineError('INVALID_AUDIO', 'Formato de audio no compatible. Usa MP3, M4A, WAV, OGG o WebM.');
+    };
+
+    const audioBuf = input.audio?.buffer;
+    const audioExt = resolveAudioExt(input.audio);
+    const introBuf = input.introAudio?.buffer;
+    const introExt = resolveAudioExt(input.introAudio);
 
     const name = this.validateName(input.name);
     this.validateAge(input.age);
@@ -1083,14 +1098,19 @@ export class GameEngine extends EventEmitter {
     const photoFile = `${id}.jpg`;
     const thumbFile = `${id}_t.jpg`;
     const audioFile = audioExt && audioBuf ? `${id}_chant${audioExt}` : null;
+    const introFile = introExt && introBuf ? `${id}_intro${introExt}` : null;
     mkdirSync(this.config.photosDir, { recursive: true });
     const photoPath = path.join(this.config.photosDir, photoFile);
     const thumbPath = path.join(this.config.photosDir, thumbFile);
     const audioPath = audioFile ? path.join(this.config.photosDir, audioFile) : null;
+    const introPath = introFile ? path.join(this.config.photosDir, introFile) : null;
     writeFileSync(photoPath, input.photo);
     writeFileSync(thumbPath, input.thumb);
     if (audioPath && audioBuf) {
       writeFileSync(audioPath, audioBuf);
+    }
+    if (introPath && introBuf) {
+      writeFileSync(introPath, introBuf);
     }
 
     try {
@@ -1098,14 +1118,15 @@ export class GameEngine extends EventEmitter {
         const now = this.now();
         this.db
           .prepare(
-            `INSERT INTO participant (id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
+            `INSERT INTO participant (id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
           )
-          .run(id, tokenHash, name, input.age, photoFile, thumbFile, audioFile, now);
+          .run(id, tokenHash, name, input.age, photoFile, thumbFile, audioFile, introFile, now);
         this.log(`participant:${id}`, 'participant:register', {
           name,
           phase: state.phase,
           hasAudio: Boolean(audioFile),
+          hasIntroAudio: Boolean(introFile),
         });
         return this.commitState(state.phase, state.category_id, state.round, parseData(state.data), 'participant:register');
       });
@@ -1115,6 +1136,7 @@ export class GameEngine extends EventEmitter {
         if (existsSync(photoPath)) unlinkSync(photoPath);
         if (existsSync(thumbPath)) unlinkSync(thumbPath);
         if (audioPath && existsSync(audioPath)) unlinkSync(audioPath);
+        if (introPath && existsSync(introPath)) unlinkSync(introPath);
       } catch {
         /* limpieza best-effort */
       }
@@ -1128,7 +1150,7 @@ export class GameEngine extends EventEmitter {
     if (!token) return undefined;
     const row = this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
          FROM participant WHERE token_hash = ? AND active = 1`,
       )
       .get(hashToken(token)) as ParticipantRow | undefined;
@@ -2867,7 +2889,7 @@ export class GameEngine extends EventEmitter {
   ): AdminSnapshot {
     const allRows = this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
          FROM participant ORDER BY active DESC, joined_at ASC, id ASC`,
       )
       .all() as ParticipantRow[];
