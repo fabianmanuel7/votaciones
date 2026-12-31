@@ -161,7 +161,7 @@ export function AdminControlSection({
   );
 
   const missingSurveyParticipants = useMemo(
-    () => activeParticipants.filter((p) => !p.surveyComplete),
+    () => activeParticipants.filter((p) => !p.noPhone && !p.surveyComplete),
     [activeParticipants],
   );
 

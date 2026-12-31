@@ -20,6 +20,7 @@ export function AdminRunSheet({ phase, admin }: { phase: Phase; admin: AdminSnap
   const stage = STAGE_OF_PHASE[phase];
   const active = admin.participants.filter((p) => p.active);
   const connected = active.filter((p) => p.connected).length;
+  const noPhone = active.filter((p) => p.noPhone).length;
   const names = new Map(admin.participants.map((p) => [p.id, p.name]));
   const awarded = admin.categories
     .filter((c) => c.status === 'completed' || c.activeWinnerIds.length > 0)
@@ -27,7 +28,10 @@ export function AdminRunSheet({ phase, admin }: { phase: Phase; admin: AdminSnap
   const total = admin.categories.filter((c) => c.enabled).length;
 
   const stages = [
-    { title: 'Llegada', detail: `${active.length} registrados, ${connected} conectados` },
+    {
+      title: 'Llegada',
+      detail: `${active.length} registrados, ${connected} conectados${noPhone ? `, ${noPhone} sin celular` : ''}`,
+    },
     {
       title: 'Encuesta',
       detail:

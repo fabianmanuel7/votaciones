@@ -125,7 +125,20 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
   >();
   const REGISTER_DEDUP_MS = 15 * 60 * 1000;
 
-  app.post('/api/register', async (req, reply) => {
+  function setParticipantCookie(reply: FastifyReply, token: string): void {
+    reply.setCookie(PARTICIPANT_COOKIE, token, {
+      path: '/',
+      maxAge: Math.floor(PARTICIPANT_COOKIE_MS / 1000),
+      sameSite: 'lax',
+      httpOnly: false,
+    });
+  }
+
+  /**
+   * Alta de una persona: la usa el registro desde el celular y el panel para
+   * quien no tiene celular (sin sesión ni cookie).
+   */
+  async function handleRegistration(req: FastifyRequest, reply: FastifyReply, noPhone: boolean) {
     const fields: Record<string, string> = {};
     let photo: Buffer | null = null;
     let thumb: Buffer | null = null;
@@ -157,7 +170,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     const clientRequestId =
       typeof fields.clientRequestId === 'string' &&
       /^[A-Za-z0-9_-]{8,80}$/.test(fields.clientRequestId)
-        ? fields.clientRequestId
+        ? `${noPhone ? 'admin' : 'self'}:${fields.clientRequestId}`
         : null;
     const now = engine.nowMs();
     for (const [k, entry] of recentRegistrations) {
@@ -166,12 +179,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
     if (clientRequestId) {
       const cached = recentRegistrations.get(clientRequestId);
       if (cached) {
-        reply.setCookie(PARTICIPANT_COOKIE, cached.result.token, {
-          path: '/',
-          maxAge: Math.floor(PARTICIPANT_COOKIE_MS / 1000),
-          sameSite: 'lax',
-          httpOnly: false,
-        });
+        if (!noPhone) setParticipantCookie(reply, cached.result.token);
         return reply.code(200).send(cached.result);
       }
     }
@@ -200,21 +208,28 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
         thumb: thumb ?? Buffer.alloc(0),
         audio,
         introAudio,
+        noPhone,
       });
       if (clientRequestId) {
         recentRegistrations.set(clientRequestId, { result, at: engine.nowMs() });
       }
-      reply.setCookie(PARTICIPANT_COOKIE, result.token, {
-        path: '/',
-        maxAge: Math.floor(PARTICIPANT_COOKIE_MS / 1000),
-        sameSite: 'lax',
-        httpOnly: false,
-      });
+      if (!noPhone) setParticipantCookie(reply, result.token);
       return reply.code(201).send(result);
     } catch (err) {
       const { status, body } = errorPayload(err);
       return reply.code(status).send(body);
     }
+  }
+
+  app.post('/api/register', (req, reply) => handleRegistration(req, reply, false));
+
+  app.post('/api/admin/participants', (req, reply) => {
+    if (!engine.isAdminToken(adminTokenFromRequest(req))) {
+      return reply
+        .code(401)
+        .send({ error: 'UNAUTHORIZED', message: 'Sesión de administrador requerida.' });
+    }
+    return handleRegistration(req, reply, true);
   });
 
   app.get<{ Params: { id: string }; Querystring: { size?: string } }>(

@@ -13,9 +13,12 @@ interface DecodedImage {
 
 /** Foto sin recortar: grande para poder acercar sin perder detalle. */
 const SOURCE_MAX_SIDE = 2160;
-const PHOTO_MAX_SIDE = 1080;
-const THUMB_MAX_SIDE = 256;
-const JPEG_QUALITY = 0.85;
+/* La subida en la finca es muy lenta (~70 kbps): cada KB cuenta. */
+const PHOTO_MAX_SIDE = 800;
+const PHOTO_MAX_BYTES = 80_000;
+const PHOTO_QUALITIES = [0.78, 0.7, 0.62];
+const THUMB_MAX_SIDE = 200;
+const THUMB_QUALITY = 0.75;
 
 function decodeWithImageElement(file: Blob): Promise<DecodedImage> {
   return new Promise((resolve, reject) => {
@@ -124,6 +127,16 @@ function renderResizedJpeg(
   });
 }
 
+/** Baja la calidad solo lo necesario para que la foto quede liviana. */
+async function renderPhoto(decoded: DecodedImage, crop: CropRect): Promise<Blob> {
+  let blob = await renderResizedJpeg(decoded, PHOTO_MAX_SIDE, PHOTO_QUALITIES[0], crop);
+  for (const quality of PHOTO_QUALITIES.slice(1)) {
+    if (blob.size <= PHOTO_MAX_BYTES) break;
+    blob = await renderResizedJpeg(decoded, PHOTO_MAX_SIDE, quality, crop);
+  }
+  return blob;
+}
+
 /**
  * Decodifica una foto respetando la orientación EXIF y la deja lista para
  * recortar (lado máximo 2160 px).
@@ -159,15 +172,15 @@ export async function preparePhotoSource(file: File): Promise<Blob> {
 
 /**
  * Recorta y genera los dos JPEG que se suben:
- * - photo: lado máximo 1080 px
- * - thumb: lado máximo 256 px
+ * - photo: lado máximo 800 px, unos 80 KB como mucho
+ * - thumb: lado máximo 200 px
  */
 export async function cropParticipantPhoto(source: Blob, crop: CropRect): Promise<ProcessedPhoto> {
   const decoded = await decodeImage(source);
   try {
     const [photoBlob, thumbBlob] = await Promise.all([
-      renderResizedJpeg(decoded, PHOTO_MAX_SIDE, JPEG_QUALITY, crop),
-      renderResizedJpeg(decoded, THUMB_MAX_SIDE, JPEG_QUALITY, crop),
+      renderPhoto(decoded, crop),
+      renderResizedJpeg(decoded, THUMB_MAX_SIDE, THUMB_QUALITY, crop),
     ]);
     const previewUrl = URL.createObjectURL(photoBlob);
     return { photoBlob, thumbBlob, previewUrl };

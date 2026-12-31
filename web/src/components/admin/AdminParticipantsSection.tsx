@@ -18,7 +18,9 @@ import {
   RefreshIcon,
   SearchIcon,
   TrashIcon,
+  UserPlusIcon,
 } from '../ui/Icons';
+import { AdminAddPerson } from './AdminAddPerson';
 import type { AdminCommandDraft } from './AdminControlSection';
 
 interface AdminParticipantsSectionProps {
@@ -46,6 +48,7 @@ export function AdminParticipantsSection({
   const [ageVal, setAgeVal] = useState('');
   const [removing, setRemoving] = useState<AdminParticipant | null>(null);
   const [confirmDeleteBots, setConfirmDeleteBots] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const activeBotsCount = useMemo(
     () => admin.participants.filter((p) => p.isBot && p.active).length,
@@ -58,7 +61,7 @@ export function AdminParticipantsSection({
       .filter((p) => {
         if (filter === 'active') return p.active;
         if (filter === 'inactive') return !p.active;
-        if (filter === 'missing_survey') return p.active && !p.surveyComplete;
+        if (filter === 'missing_survey') return p.active && !p.noPhone && !p.surveyComplete;
         return true;
       })
       .filter((p) => !q || p.name.toLowerCase().includes(q))
@@ -203,6 +206,11 @@ export function AdminParticipantsSection({
           </span>
         </div>
 
+        <GoldButton fullWidth onClick={() => setAdding(true)}>
+          <UserPlusIcon className="h-5 w-5" />
+          Agregar persona sin celular
+        </GoldButton>
+
         <div className="space-y-2.5">
           <div className="relative">
             <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sand/65" />
@@ -263,6 +271,11 @@ export function AdminParticipantsSection({
                           BOT
                         </span>
                       )}
+                      {p.noPhone && (
+                        <span className="rounded-full bg-gold/18 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-gold-bright">
+                          Sin celular
+                        </span>
+                      )}
                       {!p.active && (
                         <span className="rounded-full bg-wine/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-ivory">
                           Inactivo
@@ -276,19 +289,25 @@ export function AdminParticipantsSection({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sand tabular-nums">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            p.connected ? 'bg-emerald-soft' : 'bg-ruby-soft'
-                          }`}
-                        />
-                        {p.connected ? 'Conectado' : 'Desconectado'}
-                      </span>
+                      {!p.noPhone && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              p.connected ? 'bg-emerald-soft' : 'bg-ruby-soft'
+                            }`}
+                          />
+                          {p.connected ? 'Conectado' : 'Desconectado'}
+                        </span>
+                      )}
                       <span>Edad: {p.age}</span>
-                      <span>
-                        Encuesta: {p.surveySubmittedCount}/{admin.surveyStats.totalCategories}
-                      </span>
-                      {phase === 'FINAL.VOTANDO' && p.canVoteCurrent !== null && (
+                      {p.noPhone ? (
+                        <span>No vota ni responde la encuesta</span>
+                      ) : (
+                        <span>
+                          Encuesta: {p.surveySubmittedCount}/{admin.surveyStats.totalCategories}
+                        </span>
+                      )}
+                      {phase === 'FINAL.VOTANDO' && !p.noPhone && p.canVoteCurrent !== null && (
                         <span
                           className={
                             !p.canVoteCurrent
@@ -358,6 +377,8 @@ export function AdminParticipantsSection({
           </div>
         )}
       </GalaCard>
+
+      <AdminAddPerson open={adding} phase={phase} onClose={() => setAdding(false)} />
 
       {/* Rename modal */}
       <Modal

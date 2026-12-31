@@ -186,6 +186,8 @@ export interface AdminParticipant {
   joinedAt: number;
   active: boolean;
   isBot: boolean;
+  /** Agregada por el administrador: se puede nominar y votar por ella, pero no vota. */
+  noPhone: boolean;
   connected: boolean;
   isNew: boolean;
   surveySubmittedCount: number;

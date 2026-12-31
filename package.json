@@ -21,6 +21,7 @@
     "setup": "node scripts/setup.mjs"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@fastify/cookie": "^11.1.6",
     "@fastify/multipart": "^10.1.10",
     "@fastify/static": "^11.0.0",

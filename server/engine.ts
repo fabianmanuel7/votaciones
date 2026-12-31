@@ -100,6 +100,8 @@ interface ParticipantRow {
   joined_at: number;
   active: number;
   is_bot: number;
+  /** 1 si el administrador la agregó: se puede nominar y votar por ella, pero no vota. */
+  no_phone: number;
 }
 
 interface CategoryRow {
@@ -355,7 +357,7 @@ export class GameEngine extends EventEmitter {
   private getParticipant(id: string): ParticipantRow | undefined {
     return this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot, no_phone
          FROM participant WHERE id = ?`,
       )
       .get(id) as ParticipantRow | undefined;
@@ -369,7 +371,7 @@ export class GameEngine extends EventEmitter {
   private getActiveParticipants(): ParticipantRow[] {
     return this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot, no_phone
          FROM participant WHERE active = 1 ORDER BY joined_at ASC, id ASC`,
       )
       .all() as ParticipantRow[];
@@ -400,7 +402,7 @@ export class GameEngine extends EventEmitter {
   private getActiveFinalists(categoryId: string): ParticipantRow[] {
     return this.db
       .prepare(
-        `SELECT p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.intro_audio, p.joined_at, p.active, p.is_bot
+        `SELECT p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.intro_audio, p.joined_at, p.active, p.is_bot, p.no_phone
          FROM finalist f
          JOIN participant p ON p.id = f.participant_id AND p.active = 1
          WHERE f.category_id = ?
@@ -418,7 +420,7 @@ export class GameEngine extends EventEmitter {
     const rows = this.db
       .prepare(
         `SELECT w.id AS winner_id, w.round AS winner_round, w.method AS winner_method,
-                p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.intro_audio, p.joined_at, p.active, p.is_bot
+                p.id, p.token_hash, p.name, p.age, p.photo, p.thumb, p.victory_audio, p.intro_audio, p.joined_at, p.active, p.is_bot, p.no_phone
          FROM winner w
          JOIN participant p ON p.id = w.participant_id AND p.active = 1
          WHERE w.category_id = ? AND w.archived = 0
@@ -443,6 +445,7 @@ export class GameEngine extends EventEmitter {
         joined_at: row.joined_at,
         active: row.active,
         is_bot: row.is_bot,
+        no_phone: row.no_phone,
       },
     }));
   }
@@ -956,7 +959,7 @@ export class GameEngine extends EventEmitter {
   }
 
   private isEligibleVoter(category: CategoryRow, participant: ParticipantRow): boolean {
-    return isAgeInVoterGroup(participant.age, category.voters);
+    return participant.no_phone !== 1 && isAgeInVoterGroup(participant.age, category.voters);
   }
 
   private isEligibleNominee(category: CategoryRow, participant: ParticipantRow): boolean {
@@ -1043,6 +1046,8 @@ export class GameEngine extends EventEmitter {
     thumb: Buffer;
     audio?: { buffer: Buffer; mimeType?: string; filename?: string } | null;
     introAudio?: { buffer: Buffer; mimeType?: string; filename?: string } | null;
+    /** La agrega el administrador: no tiene celular ni sesión. */
+    noPhone?: boolean;
   }): RegisterResponse {
     if (!input.photo || input.photo.length < 3 || !input.thumb || input.thumb.length < 3) {
       throw new EngineError('PHOTO_REQUIRED', 'La foto es obligatoria.');
@@ -1094,7 +1099,8 @@ export class GameEngine extends EventEmitter {
 
     const id = randomUUID();
     const token = randomBytes(32).toString('hex');
-    const tokenHash = hashToken(token);
+    const noPhone = input.noPhone === true;
+    const tokenHash = noPhone ? null : hashToken(token);
     const photoFile = `${id}.jpg`;
     const thumbFile = `${id}_t.jpg`;
     const audioFile = audioExt && audioBuf ? `${id}_chant${audioExt}` : null;
@@ -1118,11 +1124,11 @@ export class GameEngine extends EventEmitter {
         const now = this.now();
         this.db
           .prepare(
-            `INSERT INTO participant (id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
+            `INSERT INTO participant (id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot, no_phone)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`,
           )
-          .run(id, tokenHash, name, input.age, photoFile, thumbFile, audioFile, introFile, now);
-        this.log(`participant:${id}`, 'participant:register', {
+          .run(id, tokenHash, name, input.age, photoFile, thumbFile, audioFile, introFile, now, noPhone ? 1 : 0);
+        this.log(noPhone ? 'admin' : `participant:${id}`, noPhone ? 'participant:add_no_phone' : 'participant:register', {
           name,
           phase: state.phase,
           hasAudio: Boolean(audioFile),
@@ -1143,14 +1149,14 @@ export class GameEngine extends EventEmitter {
       throw err;
     }
 
-    return { participantId: id, token };
+    return { participantId: id, token: noPhone ? '' : token };
   }
 
   authenticateParticipantToken(token: string | null | undefined): ParticipantRow | undefined {
     if (!token) return undefined;
     const row = this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot, no_phone
          FROM participant WHERE token_hash = ? AND active = 1`,
       )
       .get(hashToken(token)) as ParticipantRow | undefined;
@@ -1393,7 +1399,8 @@ export class GameEngine extends EventEmitter {
     const token = randomBytes(32).toString('hex');
     const info = this.transact(() => {
       this.db
-        .prepare('UPDATE participant SET token_hash = ? WHERE id = ?')
+        // Quien no tenía celular y ahora entra desde uno pasa a votar como todos.
+        .prepare('UPDATE participant SET token_hash = ?, no_phone = 0 WHERE id = ?')
         .run(hashToken(token), participantId);
       this.db.prepare('DELETE FROM recovery_request WHERE participant_id = ?').run(participantId);
       this.log('admin', 'recovery:approve', { participantId, name: target.name });
@@ -2891,8 +2898,9 @@ export class GameEngine extends EventEmitter {
     const enabled = this.getEnabledCategories();
     const totalCategories = enabled.length;
     const completedMap = this.getSurveyCompletedMap();
+    const respondents = activeParticipants.filter((p) => p.no_phone !== 1);
     let completedCount = 0;
-    for (const p of activeParticipants) {
+    for (const p of respondents) {
       if (totalCategories > 0 && (completedMap.get(p.id) ?? 0) >= totalCategories) completedCount += 1;
     }
     const picks = meRow ? this.getSurveyPicksForVoter(meRow.id) : {};
@@ -2909,7 +2917,7 @@ export class GameEngine extends EventEmitter {
       submittedCategoryIds,
       picks: pickObj,
       completedCount,
-      totalActive: activeParticipants.length,
+      totalActive: respondents.length,
       newSince: data.surveyStartedAt ?? this.now(),
     };
   }
@@ -2921,7 +2929,7 @@ export class GameEngine extends EventEmitter {
   ): AdminSnapshot {
     const allRows = this.db
       .prepare(
-        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot
+        `SELECT id, token_hash, name, age, photo, thumb, victory_audio, intro_audio, joined_at, active, is_bot, no_phone
          FROM participant ORDER BY active DESC, joined_at ASC, id ASC`,
       )
       .all() as ParticipantRow[];
@@ -2967,6 +2975,7 @@ export class GameEngine extends EventEmitter {
         joinedAt: row.joined_at,
         active: isActive,
         isBot: row.is_bot === 1,
+        noPhone: row.no_phone === 1,
         connected: isActive && (row.is_bot === 1 || this.connectedIds.has(row.id)),
         isNew: this.isNewParticipant(row, state, data),
         surveySubmittedCount: submitted,
@@ -3015,7 +3024,8 @@ export class GameEngine extends EventEmitter {
       .filter(([, ids]) => ids.length > 0)
       .map(([id]) => id);
 
-    const completedCount = activeRows.filter(
+    const respondents = activeRows.filter((p) => p.no_phone !== 1);
+    const completedCount = respondents.filter(
       (p) => totalCategories > 0 && (completedMap.get(p.id) ?? 0) >= totalCategories,
     ).length;
 
@@ -3024,7 +3034,7 @@ export class GameEngine extends EventEmitter {
       categories,
       surveyStats: {
         completed: completedCount,
-        totalActive: activeRows.length,
+        totalActive: respondents.length,
         totalCategories,
       },
       pendingRecovery: recoveryRows.map((r) => ({
@@ -3402,7 +3412,7 @@ export class GameEngine extends EventEmitter {
   private getAllParticipantsForExport(): Array<Record<string, unknown>> {
     const rows = this.db
       .prepare(
-        `SELECT id, name, age, active, is_bot, joined_at, photo, thumb
+        `SELECT id, name, age, active, is_bot, no_phone, joined_at, photo, thumb
          FROM participant ORDER BY joined_at ASC, id ASC`,
       )
       .all() as Array<{
@@ -3411,6 +3421,7 @@ export class GameEngine extends EventEmitter {
       age: number;
       active: number;
       is_bot: number;
+      no_phone: number;
       joined_at: number;
       photo: string;
       thumb: string;
@@ -3421,6 +3432,7 @@ export class GameEngine extends EventEmitter {
       age: r.age,
       active: r.active === 1,
       isBot: r.is_bot === 1,
+      noPhone: r.no_phone === 1,
       joinedAt: new Date(r.joined_at).toISOString(),
     }));
   }

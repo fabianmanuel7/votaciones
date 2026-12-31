@@ -40,6 +40,8 @@ export async function registerParticipant(params: {
   introAudio?: { blob: Blob; filename: string } | null;
   clientRequestId?: string;
   onProgress?: (percent: number) => void;
+  /** Alta hecha desde el panel para alguien sin celular. */
+  asAdmin?: boolean;
 }): Promise<RegisterResponse> {
   const form = new FormData();
   form.append('name', params.name.trim());
@@ -58,8 +60,11 @@ export async function registerParticipant(params: {
 
   const raw = await new Promise<{ status: number; text: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/register');
-    xhr.timeout = 120_000;
+    xhr.open('POST', params.asAdmin ? '/api/admin/participants' : '/api/register');
+    const adminToken = params.asAdmin ? getAdminToken() : null;
+    if (adminToken) xhr.setRequestHeader('Authorization', `Bearer ${adminToken}`);
+    // Con poca subida y varios registrándose a la vez, dos minutos no alcanzan.
+    xhr.timeout = 300_000;
     if (params.onProgress && xhr.upload) {
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable && ev.total > 0) {
@@ -96,6 +101,13 @@ export async function registerParticipant(params: {
       message = data.message || '';
     } catch {
       // respuesta sin JSON
+    }
+    if (raw.status === 401) {
+      throw new ApiError({
+        status: raw.status,
+        code: 'UNAUTHORIZED',
+        message: 'Tu sesión del panel venció. Entra otra vez con el PIN.',
+      });
     }
     if (raw.status === 409 || code === 'NAME_TAKEN') {
       throw new ApiError({

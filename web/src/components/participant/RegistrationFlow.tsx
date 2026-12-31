@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import type { Ack, PublicParticipant } from '../../../../shared/types';
 import { ApiError, registerParticipant } from '../../lib/api';
+import { compactAudio } from '../../lib/audioCompacto';
 import {
   cropParticipantPhoto,
   preparePhotoSource,
@@ -445,13 +446,29 @@ export function RegistrationFlow({
     setSubmitting(true);
     setUploadProgress(0);
     try {
+      const chantUpload =
+        skipAudio || !audio ? null : await compactAudio(audio, MAX_CHANT_SECONDS);
+      const introUpload = introAudio
+        ? await compactAudio(introAudio, MAX_INTRO_SECONDS)
+        : null;
+      const chantTooBig = !skipAudio && Boolean(audio) && !chantUpload;
+      const introTooBig = Boolean(introAudio) && !introUpload;
+      if (chantTooBig || introTooBig) {
+        if (chantTooBig) replaceAudio('chant', null);
+        if (introTooBig) replaceAudio('intro', null);
+        setStep(introTooBig ? 'intro' : 'chant');
+        setError(
+          'Ese archivo pesa demasiado para este internet y tu celular no lo pudo recortar. Graba con el micrófono o sigue sin ese audio.',
+        );
+        return;
+      }
       const res = await registerParticipant({
         name: cleanName,
         age: parsedAge,
         photoBlob: photo.photoBlob,
         thumbBlob: photo.thumbBlob,
-        audio: skipAudio || !audio ? null : { blob: audio.blob, filename: audio.filename },
-        introAudio: introAudio ? { blob: introAudio.blob, filename: introAudio.filename } : null,
+        audio: chantUpload,
+        introAudio: introUpload,
         clientRequestId: clientRequestIdRef.current,
         onProgress: setUploadProgress,
       });

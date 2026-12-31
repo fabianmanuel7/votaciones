@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS participant (
   intro_audio TEXT,
   joined_at INTEGER NOT NULL,
   active INTEGER NOT NULL DEFAULT 1,
-  is_bot INTEGER NOT NULL DEFAULT 0
+  is_bot INTEGER NOT NULL DEFAULT 0,
+  no_phone INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_participant_active_name
   ON participant(lower(name)) WHERE active = 1;
@@ -188,6 +189,10 @@ export function openDatabase(config: AppConfig, options: { fileMustExist?: boole
   }
   if (!participantCols.some((col) => col.name === 'intro_audio')) {
     db.exec('ALTER TABLE participant ADD COLUMN intro_audio TEXT');
+  }
+
+  if (!participantCols.some((col) => col.name === 'no_phone')) {
+    db.exec('ALTER TABLE participant ADD COLUMN no_phone INTEGER NOT NULL DEFAULT 0');
   }
 
   // Migración segura para bases creadas antes de añadir la descripción de categoría.
