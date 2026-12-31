@@ -15,7 +15,14 @@ import { SuspenseScreen } from './SuspenseScreen';
 import { TiebreakScreen } from './TiebreakScreen';
 import { WaitingGame } from './WaitingGame';
 
-export function ParticipantApp({ game }: { game: GameSocketState }) {
+export function ParticipantApp({
+  game,
+  embedded = false,
+}: {
+  game: GameSocketState;
+  /** Dentro del panel del admin ocupa el hueco disponible, no toda la pantalla. */
+  embedded?: boolean;
+}) {
   const { snapshot } = game;
   if (!snapshot) return null;
 
@@ -156,7 +163,11 @@ export function ParticipantApp({ game }: { game: GameSocketState }) {
   const bleed = Boolean(me) && phase !== 'FINAL.DESEMPATE';
 
   return (
-    <div className={`relative z-10 flex flex-col ${locked ? 'h-dvh' : 'min-h-dvh'}`}>
+    <div
+      className={`relative z-10 flex flex-col ${
+        embedded ? (locked ? 'h-full' : 'min-h-full') : locked ? 'h-dvh' : 'min-h-dvh'
+      }`}
+    >
       {me && !bleed && (
         <header className="sticky top-0 z-20 border-b-[3px] border-pink bg-obsidian px-3 pb-2.5 backdrop-blur-md safe-top">
           <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2.5">

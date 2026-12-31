@@ -124,6 +124,8 @@ interface AdminControlSectionProps {
   busy: boolean;
   onCommand: (cmd: AdminCommandDraft) => Promise<boolean>;
   dangerZone?: ReactNode;
+  /** En celular solo cabe una columna a la vez; sin valor se ven las tres. */
+  view?: 'now' | 'queue' | 'night';
 }
 
 export function AdminControlSection({
@@ -134,6 +136,7 @@ export function AdminControlSection({
   busy,
   onCommand,
   dangerZone,
+  view,
 }: AdminControlSectionProps) {
   const { phase, categoryId } = snapshot;
   const [confirmCfg, setConfirmCfg] = useState<ConfirmConfig | null>(null);
@@ -508,15 +511,17 @@ export function AdminControlSection({
     }
   };
 
+  const column = (name: 'now' | 'queue' | 'night') => (view && view !== name ? 'max-lg:hidden' : '');
+
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(230px,300px)_minmax(0,1fr)_minmax(260px,340px)]">
-      <aside className="order-3 min-h-0 space-y-4 border-white/15 bg-[#0b0b0b] p-4 lg:order-1 lg:overflow-y-auto lg:border-r">
+      <aside className={`order-3 min-h-0 space-y-4 border-white/15 bg-[#0b0b0b] p-4 max-lg:flex-1 max-lg:overflow-y-auto lg:order-1 lg:overflow-y-auto lg:border-r ${column('night')}`}>
         <AdminRunSheet phase={phase} admin={admin} />
         {dangerZone}
       </aside>
 
-      <section aria-label="Ahora" className="order-1 flex min-h-0 flex-col lg:order-2">
-        <div className="min-h-0 flex-1 space-y-2 px-4 py-2 lg:overflow-y-auto">
+      <section aria-label="Ahora" className={`order-1 flex min-h-0 flex-col max-lg:flex-1 lg:order-2 ${column('now')}`}>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2">
           <div className="text-center">
             <h2 className="font-display text-2xl leading-tight">{PHASE_LABELS[phase]}</h2>
             <p className="text-sm text-sand">
@@ -635,7 +640,7 @@ export function AdminControlSection({
           )}
         </div>
 
-        <footer className="sticky bottom-0 shrink-0 space-y-1.5 border-t border-white/15 bg-black px-4 py-2 lg:static">
+        <footer className="shrink-0 space-y-1.5 border-t border-white/15 bg-black px-4 py-2">
           {renderPrimaryActions()}
           <p className="text-center text-sm text-sand">{explain()}</p>
           {phase !== 'LOBBY' && (
@@ -679,7 +684,7 @@ export function AdminControlSection({
         </footer>
       </section>
 
-      <aside className="order-2 min-h-0 border-white/15 p-4 lg:order-3 lg:overflow-y-auto lg:border-l">
+      <aside className={`order-2 min-h-0 border-white/15 p-4 max-lg:flex-1 max-lg:overflow-y-auto lg:order-3 lg:overflow-y-auto lg:border-l ${column('queue')}`}>
         <AdminQueue
           phase={phase}
           categories={admin.categories}

@@ -8,6 +8,9 @@ import { StopIcon, VolumeIcon } from '../ui/Icons';
 
 type Stage = 'idle' | 'intro' | 'drumroll' | 'tada' | 'chant';
 
+/** WAV de una sola muestra muda. */
+const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+
 /**
  * Reproduce en el equipo del admin (conectado al parlante):
  * - En FINAL.PRESENTACION: la frase corta (~1,5 s) cuando se revela cada finalista.
@@ -94,6 +97,21 @@ export function AdminChantPlayer({ snapshot }: { snapshot: Snapshot }) {
 
   const playRef = useRef({ playUrl, playWinnerChant, stopAll });
   playRef.current = { playUrl, playWinnerChant, stopAll };
+
+  // Los celulares (sobre todo iPhone) solo dejan sonar un reproductor que ya se
+  // haya usado tras un toque: el primer toque en el panel los deja habilitados.
+  useEffect(() => {
+    const unlock = () => {
+      for (const el of [sfxRef.current, audioRef.current]) {
+        if (!el || el.getAttribute('src')) continue;
+        el.src = SILENCE;
+        void el.play().catch(() => {});
+      }
+      document.removeEventListener('click', unlock, true);
+    };
+    document.addEventListener('click', unlock, true);
+    return () => document.removeEventListener('click', unlock, true);
+  }, []);
 
   // Precarga en memoria los efectos del admin y los audios grabados por participantes.
   const audioPreloadKey = snapshot.participants

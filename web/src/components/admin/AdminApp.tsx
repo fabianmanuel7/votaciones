@@ -1,8 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { GameSocketState } from '../../hooks/useGameSocket';
+import { PHASE_LABELS } from '../../../../shared/constants';
 import type { AdminCommand } from '../../../../shared/types';
+import { useKeepScreenOn, useNarrowScreen } from '../../hooks/useAdminPhone';
 import { adminLogin, adminLogout } from '../../lib/api';
+import { assetUrl } from '../../lib/precarga';
+import { TADA_SOUND_URL } from '../../lib/reactionSound';
 import { clearAdminToken, setAdminToken } from '../../lib/storage';
+import { ParticipantApp } from '../participant/ParticipantApp';
 import {
   BrandMark,
   GalaCard,
@@ -17,7 +22,9 @@ import {
   LogoutIcon,
   PlayIcon,
   QrIcon,
+  SparklesIcon,
   UsersIcon,
+  VolumeIcon,
 } from '../ui/Icons';
 import { AdminCategoriesSection } from './AdminCategoriesSection';
 import { AdminChantPlayer } from './AdminChantPlayer';
@@ -26,7 +33,8 @@ import { AdminDangerZone } from './AdminDangerZone';
 import { AdminParticipantsSection } from './AdminParticipantsSection';
 import { AdminQrSection } from './AdminQrSection';
 
-type AdminTab = 'control' | 'participants' | 'categories' | 'qr';
+// 'queue', 'play' y 'more' solo existen en celular.
+type AdminTab = 'control' | 'participants' | 'categories' | 'qr' | 'queue' | 'play' | 'more';
 
 export function AdminApp({ game }: { game: GameSocketState }) {
   const { snapshot, connected } = game;
@@ -38,6 +46,22 @@ export function AdminApp({ game }: { game: GameSocketState }) {
   const [cmdBusy, setCmdBusy] = useState(false);
   const [cmdError, setCmdError] = useState<string | null>(null);
   const [cmdSuccess, setCmdSuccess] = useState<string | null>(null);
+
+  const narrow = useNarrowScreen();
+  useKeepScreenOn(Boolean(snapshot?.isAdmin));
+
+  // En un solo celular, el admin también juega: al empezar la batalla de toques
+  // lo lleva a su pantalla sin que tenga que buscarla.
+  const tiebreakStarting =
+    snapshot?.phase === 'FINAL.DESEMPATE' &&
+    snapshot.tiebreak?.status === 'countdown' &&
+    Boolean(snapshot.me);
+  useEffect(() => {
+    if (narrow && tiebreakStarting) setTab('play');
+  }, [narrow, tiebreakStarting]);
+  useEffect(() => {
+    if (!narrow) setTab((t) => (t === 'queue' || t === 'play' || t === 'more' ? 'control' : t));
+  }, [narrow]);
 
   if (!snapshot) return null;
 
@@ -181,57 +205,107 @@ export function AdminApp({ game }: { game: GameSocketState }) {
     { id: 'qr', label: 'QR para entrar', icon: QrIcon },
   ];
 
+  const me = snapshot.me;
+  const myTurn =
+    Boolean(me) &&
+    ((snapshot.phase === 'FINAL.VOTANDO' &&
+      Boolean(snapshot.current?.canVote) &&
+      !snapshot.current?.hasVoted) ||
+      (snapshot.phase === 'ENCUESTA' &&
+        (snapshot.survey?.submittedCount ?? 0) < (snapshot.survey?.totalCategories ?? 0)));
+
+  const phoneTabs: {
+    id: AdminTab;
+    label: string;
+    icon: typeof PlayIcon;
+    badge?: number | string;
+    also?: AdminTab[];
+  }[] = [
+    { id: 'control', label: 'Control', icon: PlayIcon },
+    { id: 'queue', label: 'Fila', icon: ListIcon },
+    { id: 'play', label: 'Jugar', icon: SparklesIcon, badge: myTurn ? '!' : undefined },
+    {
+      id: 'participants',
+      label: 'Personas',
+      icon: UsersIcon,
+      badge: recoveryCount > 0 ? recoveryCount : undefined,
+    },
+    { id: 'more', label: 'Más', icon: QrIcon, also: ['categories', 'qr'] },
+  ];
+
+  const controlView = tab === 'control' || tab === 'queue' || tab === 'more';
+
+  const testSpeaker = () => {
+    void new Audio(assetUrl(TADA_SOUND_URL))
+      .play()
+      .catch(() => setCmdError('El celular no dejó sonar. Revisa el volumen y toca de nuevo.'));
+  };
+
   return (
     <div
-      className={`relative z-10 flex min-h-dvh flex-col ${tab === 'control' ? 'lg:h-dvh lg:overflow-hidden' : ''}`}
+      className={`relative z-10 flex flex-col ${
+        narrow ? 'h-dvh overflow-hidden' : `min-h-dvh ${tab === 'control' ? 'h-dvh overflow-hidden' : ''}`
+      }`}
     >
-      <header className="no-print sticky top-0 z-20 shrink-0 border-b border-white/15 bg-black px-3 pb-2 safe-top">
+      <header
+        className={`no-print sticky top-0 z-20 shrink-0 bg-black safe-top ${
+          narrow ? 'px-3 pb-1' : 'border-b border-white/15 px-3 pb-2'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <BrandMark compact />
+          {narrow ? (
+            <span className="font-display text-lg text-gold-bright">{PHASE_LABELS[snapshot.phase]}</span>
+          ) : (
+            <BrandMark compact />
+          )}
           {admin.testMode && (
             <span className="inline-flex items-center gap-1 border border-gold/45 px-2 py-0.5 text-[11px] font-bold text-gold-bright">
               <FlaskIcon className="h-3 w-3" />
               Modo prueba
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sand">
+          <span
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold text-sand ${narrow ? 'ml-auto' : ''}`}
+          >
             <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-soft' : 'bg-ruby-soft'}`} />
             {connected ? 'En línea' : 'Desconectado'}
           </span>
 
-          <nav aria-label="Secciones del panel" className="ml-auto flex flex-wrap gap-1.5">
-            {tabs.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`relative inline-flex min-h-[44px] items-center gap-2 border px-3 text-sm font-bold ${
-                    active ? 'border-gold bg-gold text-black' : 'border-white/20 bg-velvet text-ivory'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-pink px-1 text-[10px] font-black text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              aria-label="Salir"
-              className="inline-flex min-h-[44px] items-center border border-white/20 bg-velvet px-3"
-            >
-              <LogoutIcon className="h-4 w-4" />
-            </button>
-          </nav>
+          {!narrow && (
+            <nav aria-label="Secciones del panel" className="ml-auto flex flex-wrap gap-1.5">
+              {tabs.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative inline-flex min-h-[44px] items-center gap-2 border px-3 text-sm font-bold ${
+                      active ? 'border-gold bg-gold text-black' : 'border-white/20 bg-velvet text-ivory'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                    {item.badge !== undefined && (
+                      <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-pink px-1 text-[10px] font-black text-white">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                aria-label="Salir"
+                className="inline-flex min-h-[44px] items-center border border-white/20 bg-velvet px-3"
+              >
+                <LogoutIcon className="h-4 w-4" />
+              </button>
+            </nav>
+          )}
         </div>
 
         <div className="mt-2 empty:hidden">
@@ -239,8 +313,9 @@ export function AdminApp({ game }: { game: GameSocketState }) {
         </div>
       </header>
 
-      {(cmdError || cmdSuccess) && (
-        <div className="no-print pointer-events-none fixed bottom-3 left-3 z-30 flex">
+      {/* En celular el aviso de éxito taparía la pantalla; el cambio ya se ve solo. */}
+      {(cmdError || (cmdSuccess && !narrow)) && (
+        <div className="no-print pointer-events-none fixed left-3 z-30 flex max-lg:right-3 max-lg:top-14 lg:bottom-3">
           <div className="pointer-events-auto w-full max-w-md bg-black">
             {cmdError ? (
               <InlineAlert tone="error" className="flex items-start justify-between gap-3">
@@ -260,9 +335,35 @@ export function AdminApp({ game }: { game: GameSocketState }) {
         </div>
       )}
 
-      {tab === 'control' ? (
+      {/* --hueco-fijo: lo que ocupan las barras del panel, para la pantalla de toques. */}
+      {tab === 'play' ? (
+        <main className="no-print min-h-0 flex-1 overflow-y-auto [--hueco-fijo:230px]">
+          <ParticipantApp game={game} embedded />
+        </main>
+      ) : controlView ? (
         <main className="no-print flex min-h-0 flex-1 flex-col">
+          {tab === 'more' && (
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-white/15 p-3">
+              <SecondaryButton onClick={() => setTab('categories')}>
+                <ListIcon className="h-4 w-4" />
+                Categorías
+              </SecondaryButton>
+              <SecondaryButton onClick={() => setTab('qr')}>
+                <QrIcon className="h-4 w-4" />
+                QR para entrar
+              </SecondaryButton>
+              <SecondaryButton onClick={testSpeaker}>
+                <VolumeIcon className="h-4 w-4" />
+                Probar parlante
+              </SecondaryButton>
+              <SecondaryButton onClick={() => void handleLogout()}>
+                <LogoutIcon className="h-4 w-4" />
+                Salir del panel
+              </SecondaryButton>
+            </div>
+          )}
           <AdminControlSection
+            view={tab === 'queue' ? 'queue' : tab === 'more' ? 'night' : 'now'}
             snapshot={snapshot}
             admin={admin}
             tiebreakProgress={game.tiebreakProgress}
@@ -281,7 +382,7 @@ export function AdminApp({ game }: { game: GameSocketState }) {
           />
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3 py-4 safe-bottom sm:px-5 sm:py-6">
+        <main className="mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto px-3 py-4 safe-bottom sm:px-5 sm:py-6">
           {tab === 'participants' && (
             <div className="no-print">
               <AdminParticipantsSection
@@ -312,6 +413,37 @@ export function AdminApp({ game }: { game: GameSocketState }) {
             />
           )}
         </main>
+      )}
+
+      {narrow && (
+        <nav
+          aria-label="Secciones del panel"
+          className="no-print grid shrink-0 grid-cols-5 border-t border-white/15 bg-black pb-[env(safe-area-inset-bottom)]"
+        >
+          {phoneTabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id || Boolean(item.also?.includes(tab));
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+                  active ? 'bg-gold text-black' : 'text-ivory'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {item.label}
+                {item.badge !== undefined && (
+                  <span className="absolute right-2 top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-pink px-1 text-[11px] font-black text-white">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
       )}
     </div>
   );

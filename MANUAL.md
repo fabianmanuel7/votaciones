@@ -77,6 +77,18 @@ Notas:
 
 La pestaña **Control** tiene tres columnas: a la izquierda **La noche** (en qué etapa vas y los premios ya entregados); en el centro lo que ven los celulares, **quién falta** (con su estado de conexión) y **un solo botón grande** con el siguiente paso y una línea que dice qué va a pasar; a la derecha **Lo que sigue**, la fila de categorías. En esa fila puedes arrastrar para cambiar el orden, buscar, usar **Poner de siguiente** o **Presentar ahora** (el orden no se puede mover con la encuesta abierta). Los botones se bloquean mientras se envía una acción; si algo falla, el panel avisa y no se salta pasos.
 
+### Manejar la noche solo con el celular
+
+Entra a `/admin` desde el celular: el panel cambia a pestañas abajo.
+
+- **Control:** el botón grande con el siguiente paso, lo que ven los demás y quién falta.
+- **Fila:** las categorías que siguen (*Poner de siguiente* o *Presentar ahora*).
+- **Jugar:** tu propio registro, encuesta, voto y toques, sin salir del panel. El **!** avisa que te falta algo por hacer; al lanzar un desempate te lleva solo.
+- **Personas:** aprobar recuperaciones y corregir datos.
+- **Más:** categorías, QR para entrar, **Probar parlante**, etapas de la noche y salir.
+
+Los cánticos y el redoble suenan **en ese celular**: conéctalo al parlante, sube el volumen, pruébalo en *Más* y déjalo cargando. No cambies de aplicación ni bloquees la pantalla (con HTTPS la pantalla se mantiene encendida sola).
+
 | Fase | Qué hacer en el panel | Qué ven los invitados |
 | --- | --- | --- |
 | **Lobby** | Invitar a registrarse (nombre, edad, foto). Esperar a que lleguen. | Bienvenida, registro y lobby con fotos y contador de llegados. |

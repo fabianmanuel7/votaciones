@@ -15,7 +15,7 @@ interface AdminQueueProps {
 }
 
 const actionClass =
-  'min-h-[34px] px-2.5 text-xs font-extrabold disabled:opacity-40 disabled:cursor-not-allowed';
+  'min-h-[34px] max-lg:min-h-[44px] px-2.5 text-xs font-extrabold disabled:opacity-40 disabled:cursor-not-allowed';
 
 /** Columna «Lo que sigue»: el orden de las categorías, con arrastre. */
 export function AdminQueue({
@@ -99,7 +99,7 @@ export function AdminQueue({
               } ${dragId === cat.id ? 'opacity-40' : ''} ${canReorder ? 'cursor-grab' : ''}`}
             >
               {canReorder && (
-                <span aria-hidden="true" className="select-none text-sand/50">
+                <span aria-hidden="true" className="select-none text-sand/50 max-lg:hidden">
                   ⋮⋮
                 </span>
               )}
@@ -159,7 +159,7 @@ export function AdminQueue({
         <p
           onDragOver={(e) => dragId && e.preventDefault()}
           onDrop={(e) => drop(e, current?.id ?? null)}
-          className="border-2 border-dashed border-white/15 px-3 py-2 text-xs text-sand"
+          className="border-2 border-dashed border-white/15 px-3 py-2 text-xs text-sand max-lg:hidden"
         >
           Arrastra para cambiar el orden. Suelta aquí para dejarla de última.
         </p>

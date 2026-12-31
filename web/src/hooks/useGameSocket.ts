@@ -323,6 +323,8 @@ export function useGameSocket(): GameSocketState {
       randomizationFactor: 0.3,
       timeout: 20000,
       transports: ['websocket', 'polling'],
+      // Si la red no deja abrir el websocket, sigue funcionando por HTTP.
+      tryAllTransports: true,
     });
     socketRef.current = socket;
 

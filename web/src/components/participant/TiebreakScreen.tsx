@@ -520,7 +520,7 @@ export function TiebreakScreen({
   // Active battle view for players ON a team: GIANT tap button with falling particles!
   if (status === 'active' && myContender) {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 min-h-[calc(100dvh-110px)]">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-3 min-h-[calc(100dvh-var(--hueco-fijo,110px))]">
         {/* Tap feedback overlay */}
         {ripples.map((r) => (
           <span
