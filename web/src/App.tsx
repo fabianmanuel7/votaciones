@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { useGameSocket } from './hooks/useGameSocket';
 import { usePhotoPreload } from './lib/precarga';
-import { ParticipantApp } from './components/participant/ParticipantApp';
+import { ParticipantRoot } from './components/participant/ParticipantRoot';
 import {
   ConnectionBanner,
   GalaCard,
@@ -130,7 +130,7 @@ export function App() {
           <AdminApp game={game} />
         </Suspense>
       ) : (
-        <ParticipantApp game={game} />
+        <ParticipantRoot game={game} />
       )}
     </MotionConfig>
   );

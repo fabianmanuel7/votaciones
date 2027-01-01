@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type { ReactionEmoji } from '../../../../shared/constants';
 import type { GameSocketState } from '../../hooks/useGameSocket';
+import type { Seat } from '../../lib/storage';
 import { CategoryName } from '../ui/CategoryName';
 import { Avatar, BrandMark, PhaseBadge } from '../ui/GalaUI';
 import { useReactionPanel } from '../ui/Reactions';
@@ -18,10 +19,16 @@ import { WaitingGame } from './WaitingGame';
 export function ParticipantApp({
   game,
   embedded = false,
+  seat = 0,
+  onAddPlayer,
 }: {
   game: GameSocketState;
   /** Dentro del panel del admin ocupa el hueco disponible, no toda la pantalla. */
   embedded?: boolean;
+  /** Puesto cuando dos personas comparten el celular. */
+  seat?: Seat;
+  /** Si viene, se ofrece sumar a otra persona en este celular. */
+  onAddPlayer?: () => void;
 }) {
   const { snapshot } = game;
   if (!snapshot) return null;
@@ -43,6 +50,7 @@ export function ParticipantApp({
     if (!me) {
       return (
         <RegistrationFlow
+          seat={seat}
           participants={snapshot.participants}
           isLateJoin={phase !== 'LOBBY'}
           recoveryPendingName={game.recoveryPendingName}
@@ -214,6 +222,15 @@ export function ParticipantApp({
           </motion.div>
         </AnimatePresence>
       </main>
+      {onAddPlayer && me && phase !== 'FIN' && (
+        <button
+          type="button"
+          onClick={onAddPlayer}
+          className="shrink-0 border-t-2 border-cyan bg-obsidian py-2 text-xs font-bold text-cyan safe-bottom"
+        >
+          + Otra persona juega en este celular
+        </button>
+      )}
       {headerReactionPanel}
     </div>
   );
