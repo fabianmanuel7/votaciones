@@ -38,32 +38,59 @@ function deleteCookie(name: string): void {
   }
 }
 
-export function getParticipantToken(): string | null {
+/**
+ * Dos personas pueden compartir un celular: cada una es un puesto (0 o 1) con
+ * su propia sesión. Solo el puesto 0 usa además la cookie.
+ */
+export type Seat = 0 | 1;
+const DUO_KEY = 'vot_duo';
+const seatKey = (key: string, seat: Seat) => (seat === 0 ? key : `${key}_2`);
+
+export function isDuo(): boolean {
   try {
-    const fromStorage = localStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(DUO_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setDuo(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(DUO_KEY, '1');
+    else localStorage.removeItem(DUO_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function getParticipantToken(seat: Seat = 0): string | null {
+  try {
+    const fromStorage = localStorage.getItem(seatKey(TOKEN_KEY, seat));
     if (fromStorage) return fromStorage;
   } catch {
     // Fallback to cookie
   }
-  return readCookie(TOKEN_KEY);
+  return seat === 0 ? readCookie(TOKEN_KEY) : null;
 }
 
-export function setParticipantToken(token: string): void {
+export function setParticipantToken(token: string, seat: Seat = 0): void {
   try {
-    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(seatKey(TOKEN_KEY, seat), token);
   } catch {
     // Still write cookie
   }
-  writeCookie(TOKEN_KEY, token, Math.floor(PARTICIPANT_COOKIE_MS / 1000));
+  // El alta del puesto 1 hace que el servidor ponga su cookie: se devuelve la del 0.
+  const cookieToken = seat === 0 ? token : getParticipantToken(0);
+  if (cookieToken) writeCookie(TOKEN_KEY, cookieToken, Math.floor(PARTICIPANT_COOKIE_MS / 1000));
 }
 
-export function clearParticipantToken(): void {
+export function clearParticipantToken(seat: Seat = 0): void {
   try {
-    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(seatKey(TOKEN_KEY, seat));
   } catch {
     // Ignore
   }
-  deleteCookie(TOKEN_KEY);
+  if (seat === 0) deleteCookie(TOKEN_KEY);
 }
 
 export function getAdminToken(): string | null {
@@ -90,25 +117,25 @@ export function clearAdminToken(): void {
   }
 }
 
-export function getRecoveryName(): string | null {
+export function getRecoveryName(seat: Seat = 0): string | null {
   try {
-    return localStorage.getItem(RECOVERY_NAME_KEY);
+    return localStorage.getItem(seatKey(RECOVERY_NAME_KEY, seat));
   } catch {
     return null;
   }
 }
 
-export function setRecoveryName(name: string): void {
+export function setRecoveryName(name: string, seat: Seat = 0): void {
   try {
-    localStorage.setItem(RECOVERY_NAME_KEY, name);
+    localStorage.setItem(seatKey(RECOVERY_NAME_KEY, seat), name);
   } catch {
     // Ignore
   }
 }
 
-export function clearRecoveryName(): void {
+export function clearRecoveryName(seat: Seat = 0): void {
   try {
-    localStorage.removeItem(RECOVERY_NAME_KEY);
+    localStorage.removeItem(seatKey(RECOVERY_NAME_KEY, seat));
   } catch {
     // Ignore
   }

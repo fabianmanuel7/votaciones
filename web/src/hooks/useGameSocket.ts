@@ -23,6 +23,7 @@ import {
   getRecoveryName,
   setParticipantToken,
   setRecoveryName,
+  type Seat,
 } from '../lib/storage';
 
 type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -102,7 +103,13 @@ function withTimeout<T extends object>(
   });
 }
 
-export function useGameSocket(): GameSocketState {
+/**
+ * El puesto 1 nunca manda un token vacío: el servidor usaría la cookie, que es
+ * la del puesto 0.
+ */
+const helloToken = (seat: Seat) => getParticipantToken(seat) ?? (seat === 0 ? null : 'none');
+
+export function useGameSocket(seat: Seat = 0): GameSocketState {
   const socketRef = useRef<GameSocket | null>(null);
   const connectedRef = useRef(false);
   const bestRttRef = useRef<number>(Number.POSITIVE_INFINITY);
@@ -116,7 +123,7 @@ export function useGameSocket(): GameSocketState {
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [kickedMessage, setKickedMessage] = useState<string | null>(null);
   const [recoveryPendingName, setRecoveryPendingName] = useState<string | null>(() =>
-    getRecoveryName(),
+    getRecoveryName(seat),
   );
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const reactionTimersRef = useRef<Map<string, number>>(new Map());
@@ -161,7 +168,7 @@ export function useGameSocket(): GameSocketState {
       const socket = socketRef.current;
       const adminToken =
         overrideAdminToken === undefined ? getAdminToken() : overrideAdminToken;
-      const token = getParticipantToken();
+      const token = helloToken(seat);
 
       return withTimeout<{ version: number }>(
         socket,
@@ -171,7 +178,7 @@ export function useGameSocket(): GameSocketState {
         },
       );
     },
-    [],
+    [seat],
   );
 
   const requestRecovery = useCallback((name: string): Promise<Ack<{ participantId: string }>> => {
@@ -189,19 +196,19 @@ export function useGameSocket(): GameSocketState {
       (sock, done) => {
         sock.emit(CLIENT_EVENTS.recover, { name: clean }, (res) => {
           if (res.ok) {
-            setRecoveryName(clean);
+            setRecoveryName(clean, seat);
             setRecoveryPendingName(clean);
           }
           done(res);
         });
       },
     );
-  }, []);
+  }, [seat]);
 
   const cancelLocalRecovery = useCallback(() => {
-    clearRecoveryName();
+    clearRecoveryName(seat);
     setRecoveryPendingName(null);
-  }, []);
+  }, [seat]);
 
   const clearKickedMessage = useCallback(() => {
     setKickedMessage(null);
@@ -315,6 +322,8 @@ export function useGameSocket(): GameSocketState {
 
   useEffect(() => {
     const socket: GameSocket = io({
+      // Cada puesto abre su propia conexión.
+      forceNew: seat !== 0,
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
@@ -333,14 +342,14 @@ export function useGameSocket(): GameSocketState {
       setConnected(true);
       setHasConnectedOnce(true);
 
-      const token = getParticipantToken();
+      const token = helloToken(seat);
       const adminToken = getAdminToken();
       socket.emit(CLIENT_EVENTS.hello, { token, adminToken }, () => {
-        const pendingName = getRecoveryName();
-        if (pendingName && !getParticipantToken()) {
+        const pendingName = getRecoveryName(seat);
+        if (pendingName && !getParticipantToken(seat)) {
           socket.emit(CLIENT_EVENTS.recover, { name: pendingName }, (res) => {
             if (!res.ok && (res.code === 'NOT_FOUND' || res.code === 'ALREADY_ACTIVE')) {
-              clearRecoveryName();
+              clearRecoveryName(seat);
               setRecoveryPendingName(null);
             }
           });
@@ -375,7 +384,7 @@ export function useGameSocket(): GameSocketState {
       }
 
       if (next.me) {
-        clearRecoveryName();
+        clearRecoveryName(seat);
         setRecoveryPendingName(null);
         setKickedMessage(null);
       }
@@ -407,8 +416,8 @@ export function useGameSocket(): GameSocketState {
     };
 
     const handleRecovered = (payload: { participantId: string; token: string }) => {
-      setParticipantToken(payload.token);
-      clearRecoveryName();
+      setParticipantToken(payload.token, seat);
+      clearRecoveryName(seat);
       setRecoveryPendingName(null);
       setKickedMessage(null);
       socket.emit(
@@ -419,6 +428,8 @@ export function useGameSocket(): GameSocketState {
     };
 
     const handleReaction = (reaction: ReactionEvent) => {
+      // Las reacciones llegan a las dos conexiones: solo las muestra la principal.
+      if (seat !== 0) return;
       playReactionSound(reaction.emoji);
       setReactions((prev) => [...prev.slice(-11), reaction]);
       const timer = window.setTimeout(() => {
@@ -429,8 +440,8 @@ export function useGameSocket(): GameSocketState {
     };
 
     const handleKicked = (payload: { reason: string }) => {
-      clearParticipantToken();
-      clearRecoveryName();
+      clearParticipantToken(seat);
+      clearRecoveryName(seat);
       setRecoveryPendingName(null);
       const friendlyMessages: Record<string, string> = {
         removed: 'El administrador retiró tu participante del evento. Si fue un error, pide ayuda al anfitrión.',
@@ -444,7 +455,7 @@ export function useGameSocket(): GameSocketState {
       );
       socket.emit(
         CLIENT_EVENTS.hello,
-        { token: null, adminToken: getAdminToken() },
+        { token: seat === 0 ? null : 'none', adminToken: getAdminToken() },
         () => {},
       );
     };
@@ -462,7 +473,7 @@ export function useGameSocket(): GameSocketState {
         if (socket.connected) {
           socket.emit(
             CLIENT_EVENTS.hello,
-            { token: getParticipantToken(), adminToken: getAdminToken() },
+            { token: helloToken(seat), adminToken: getAdminToken() },
             () => {},
           );
           runClockSync(2);
@@ -478,7 +489,7 @@ export function useGameSocket(): GameSocketState {
       } else {
         socket.emit(
           CLIENT_EVENTS.hello,
-          { token: getParticipantToken(), adminToken: getAdminToken() },
+          { token: helloToken(seat), adminToken: getAdminToken() },
           () => {},
         );
         runClockSync(2);
@@ -513,7 +524,7 @@ export function useGameSocket(): GameSocketState {
       socketRef.current = null;
       connectedRef.current = false;
     };
-  }, [runClockSync]);
+  }, [runClockSync, seat]);
 
   return {
     snapshot,

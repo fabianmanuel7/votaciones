@@ -9,7 +9,7 @@ import {
   type CropRect,
   type ProcessedPhoto,
 } from '../../lib/image';
-import { setParticipantToken } from '../../lib/storage';
+import { setParticipantToken, type Seat } from '../../lib/storage';
 import {
   Avatar,
   GalaCard,
@@ -96,6 +96,8 @@ function makeClientRequestId(): string {
 }
 
 interface RegistrationFlowProps {
+  /** Puesto que se está registrando cuando dos personas comparten el celular. */
+  seat?: Seat;
   participants: PublicParticipant[];
   isLateJoin: boolean;
   recoveryPendingName: string | null;
@@ -108,6 +110,7 @@ interface RegistrationFlowProps {
 }
 
 export function RegistrationFlow({
+  seat = 0,
   participants,
   isLateJoin,
   recoveryPendingName,
@@ -472,7 +475,7 @@ export function RegistrationFlow({
         clientRequestId: clientRequestIdRef.current,
         onProgress: setUploadProgress,
       });
-      setParticipantToken(res.token);
+      setParticipantToken(res.token, seat);
       const ack = await onSendHello();
       if (!ack.ok) {
         setError(
