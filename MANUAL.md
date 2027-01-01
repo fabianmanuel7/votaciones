@@ -77,6 +77,10 @@ Notas:
 
 La pestaña **Control** tiene tres columnas: a la izquierda **La noche** (en qué etapa vas y los premios ya entregados); en el centro lo que ven los celulares, **quién falta** (con su estado de conexión) y **un solo botón grande** con el siguiente paso y una línea que dice qué va a pasar; a la derecha **Lo que sigue**, la fila de categorías. En esa fila puedes arrastrar para cambiar el orden, buscar, usar **Poner de siguiente** o **Presentar ahora** (el orden no se puede mover con la encuesta abierta). Los botones se bloquean mientras se envía una acción; si algo falla, el panel avisa y no se salta pasos.
 
+### Dos personas con un solo celular
+
+La primera se registra normal y toca **+ Otra persona juega en este celular** (abajo). La segunda se registra ahí mismo. Arriba quedan los dos nombres, uno amarillo y otro azul: el color lleno y el marco dicen quién está jugando, y se cambia tocando el otro nombre. Cuando una termina, aparece **Pásale el celular a…**. En el desempate la pantalla se parte en dos y tocan al mismo tiempo. Quien ya se había registrado en otro celular entra con **Ya estaba jugando**.
+
 ### Personas sin celular
 
 En el panel, **Personas → Agregar persona sin celular**: nombre, edad y foto. Saldrá en las nominaciones y puede ganar, pero no vota ni bloquea la encuesta o las votaciones. Conviene agregarla antes de cerrar la encuesta (después hay que ponerla como finalista a mano). Si luego consigue un celular, entra con **Ya estaba jugando**, toca su nombre y apruébalo desde el panel: desde ahí vota como los demás.

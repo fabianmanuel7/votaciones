@@ -55,11 +55,11 @@ function turnOf(snapshot: Snapshot | null): Turn {
       snapshot.survey?.submittedCategoryIds?.length ?? me.surveySubmittedCategoryIds?.length ?? 0;
     const left = Math.max(0, total - sent);
     return left > 0
-      ? { pending: true, label: `Faltan ${left} preguntas` }
+      ? { pending: true, label: `Faltan ${left}` }
       : { pending: false, label: 'Encuesta lista' };
   }
   if (snapshot.phase === 'FINAL.VOTANDO') {
-    if (me.canVoteCurrent === false) return { pending: false, label: 'Esta vez no vota' };
+    if (me.canVoteCurrent === false) return { pending: false, label: 'No vota ahora' };
     return snapshot.current?.hasVoted || me.hasVotedCurrent
       ? { pending: false, label: 'Ya votó' }
       : { pending: true, label: 'Falta su voto' };
@@ -148,9 +148,7 @@ function SharedPhone({ first, onLeave }: { first: GameSocketState; onLeave: () =
                   {nameOf(seat)}
                 </span>
                 <span className="block truncate text-[11px] font-bold">
-                  {[selected ? 'Jugando' : 'Toca para cambiar', turn?.label]
-                    .filter(Boolean)
-                    .join(', ')}
+                  {turn?.label ?? (selected ? 'Jugando' : 'Toca aquí')}
                 </span>
               </span>
             </button>
