@@ -11,6 +11,7 @@ import {
 } from '../../lib/storage';
 import { Avatar, DangerButton, Modal, SecondaryButton } from '../ui/GalaUI';
 import { ParticipantApp } from './ParticipantApp';
+import { TiebreakScreen } from './TiebreakScreen';
 
 /** Un color por puesto: se repite en la barra, el marco y los avisos. */
 export const SEAT_COLORS = ['#ffe600', '#00c2ff'] as const;
@@ -86,6 +87,38 @@ function SharedPhone({ first, onLeave }: { first: GameSocketState; onLeave: () =
     setActive(seat);
     setSplash(seat);
   };
+
+  // En el desempate los dos tocan a la vez: la pantalla se parte en dos.
+  const bothTapping = games.every(
+    (g) => g.snapshot?.me && g.snapshot.phase === 'FINAL.DESEMPATE',
+  );
+  if (bothTapping) {
+    return (
+      <div className="relative z-10 flex h-dvh touch-none flex-col gap-1 bg-obsidian safe-top safe-bottom">
+        {([0, 1] as const).map((seat) => {
+          const game = games[seat];
+          const snapshot = game.snapshot!;
+          return (
+            <TiebreakScreen
+              key={seat}
+              compact={{ name: nameOf(seat), color: SEAT_COLORS[seat] }}
+              current={snapshot.current}
+              categoryId={snapshot.categoryId}
+              round={snapshot.round}
+              tiebreak={snapshot.tiebreak}
+              progress={game.tiebreakProgress}
+              clockOffsetMs={game.clockOffsetMs}
+              connected={game.connected}
+              meId={snapshot.me!.id}
+              onReact={(emoji) => void game.sendReaction(emoji)}
+              onSendTaps={game.sendTiebreakTaps}
+              onJoinTeam={game.joinTiebreakTeam}
+            />
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div className="relative z-10 flex h-dvh flex-col bg-obsidian [--hueco-fijo:150px]">

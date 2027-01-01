@@ -46,6 +46,8 @@ interface TiebreakScreenProps {
     attempt: number;
     finalistId: string;
   }) => Promise<Ack<{ version: number; teamId: string }>>;
+  /** Media pantalla para un jugador cuando dos comparten el celular. */
+  compact?: { name: string; color: string };
 }
 
 interface PendingBatch {
@@ -91,7 +93,9 @@ export function TiebreakScreen({
   onReact,
   onSendTaps,
   onJoinTeam,
+  compact,
 }: TiebreakScreenProps) {
+  const heldPointerRef = useRef(0);
   const { openPanel, panel } = useReactionPanel(onReact);
   const reducedMotion = useReducedMotion();
   const [localTaps, setLocalTaps] = useState(0);
@@ -305,7 +309,14 @@ export function TiebreakScreen({
   };
 
   const handleTapPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!event.isPrimary) return;
+    // Con dos jugadores, el dedo del segundo no es el "principal": se admite,
+    // pero solo un dedo a la vez por botón.
+    if (compact) {
+      if (Date.now() - heldPointerRef.current < 300) return;
+      heldPointerRef.current = Date.now();
+    } else if (!event.isPrimary) {
+      return;
+    }
     if (!canTapNow) return;
     event.preventDefault();
     queuedTapsRef.current += 1;
@@ -344,6 +355,98 @@ export function TiebreakScreen({
     const totalSteps = contenders.length * 6;
     return Math.floor(eased * totalSteps) % contenders.length;
   }, [status, contenders.length, tiebreak?.rouletteEndsAt, serverNow]);
+
+  if (compact) {
+    const team = tiebreak?.contenders?.find((c) => c.id === myTeamId) ?? null;
+    const canJoin =
+      !team &&
+      tiebreak?.canJoin !== false &&
+      (status === 'ready' || status === 'countdown' || status === 'active');
+    const over = status === 'finished' || status === 'resolved' || status === 'roulette';
+    const release = () => {
+      heldPointerRef.current = 0;
+    };
+    return (
+      <section
+        className="flex min-h-0 flex-1 touch-none select-none flex-col gap-1.5 overflow-y-auto border-4 p-2"
+        style={{ borderColor: compact.color }}
+      >
+        <p className="flex items-baseline justify-between gap-2 text-sm font-black">
+          <span className="min-w-0 truncate" style={{ color: compact.color }}>
+            {compact.name}
+            {team ? `, equipo ${team.name}` : ''}
+          </span>
+          {status === 'active' && (
+            <span className="shrink-0 font-display text-xl tabular-nums text-ivory">
+              {tapWindowSeconds}s
+            </span>
+          )}
+        </p>
+
+        {status === 'active' && team ? (
+          <button
+            type="button"
+            onPointerDown={handleTapPointerDown}
+            onPointerUp={release}
+            onPointerCancel={release}
+            onPointerLeave={release}
+            disabled={!canTapNow}
+            aria-label={`${compact.name}: toca rápido`}
+            className="flex min-h-[120px] w-full flex-1 touch-none flex-col items-center justify-center rounded-3xl text-obsidian active:scale-95"
+            style={{ background: compact.color }}
+          >
+            <span className="font-display text-3xl font-black">¡TOCA, {compact.name}!</span>
+            <span className="font-display text-6xl font-black tabular-nums">{localTaps}</span>
+          </button>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+            {over ? (
+              <p className="text-base font-bold text-ivory">Terminó. Mira al anfitrión.</p>
+            ) : (
+              <>
+                {status === 'countdown' && (
+                  <p
+                    className="font-display text-6xl font-black tabular-nums"
+                    style={{ color: compact.color }}
+                  >
+                    {countdownNumber}
+                  </p>
+                )}
+                {team && status === 'ready' && (
+                  <p className="text-sm font-semibold text-ivory">
+                    Pon el dedo aquí. Van a tocar al mismo tiempo.
+                  </p>
+                )}
+                {canJoin && (
+                  <>
+                    <p className="text-sm font-semibold text-ivory">Elige a quién apoyar</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {(tiebreak?.contenders ?? []).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          disabled={joiningId !== null}
+                          onClick={() => void handleJoinTeam(c.id)}
+                          className="min-h-[48px] rounded-xl border-2 px-4 text-base font-black text-ivory"
+                          style={{ borderColor: compact.color }}
+                        >
+                          {c.name}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {!team && !canJoin && tiebreak && (
+                  <p className="text-sm font-semibold text-ivory">Esta vez le toca mirar.</p>
+                )}
+                {joinError && <p className="text-sm text-ruby-soft">{joinError}</p>}
+              </>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   if (!tiebreak) {
     return (
